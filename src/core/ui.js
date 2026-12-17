@@ -13,6 +13,7 @@ const el = (tag, className, text) => {
 
 let loader = null
 let hint = null
+let status = null
 
 const logoNode = () => {
   const brand = getBrand()
@@ -69,6 +70,21 @@ export const showHint = (text = getBrand().scanHint) => {
 
 export const hideHint = () => {
   if (hint) hint.classList.add('pak-hidden')
+}
+
+// Small status chip near the top, e.g. while tracking models download, or if they fail.
+export const showStatus = (text, {error = false} = {}) => {
+  if (!status) {
+    status = el('div', 'pak-status')
+    document.body.append(status)
+  }
+  status.textContent = text
+  status.classList.toggle('pak-status-error', error)
+  status.classList.remove('pak-hidden')
+}
+
+export const hideStatus = () => {
+  if (status) status.classList.add('pak-hidden')
 }
 
 // Pipeline module: loader until the camera runs, branded errors if it fails.

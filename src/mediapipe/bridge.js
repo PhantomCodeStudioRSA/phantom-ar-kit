@@ -12,14 +12,11 @@
 //   'multiclass' R = person, G = body skin (hands, arms), B = face skin, A = hair
 
 import * as THREE from 'three'
+import {wasmLoader, wasmBinary, models as MODEL_URLS} from 'virtual:pak-mediapipe'
+import {showStatus, hideStatus} from '../core/ui.js'
 
-const VERSION = '1.4.0'
-const WASM_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}/wasm`
-const MODELS = {
-  hands: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
-  selfie: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.task',
-  multiclass: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.task',
-}
+// Runtime and models are self-hosted by the build (see vite.config.js and tools/fetch-models.mjs).
+const MODELS = MODEL_URLS
 
 // Hand landmark indices, for readability in effects.
 export const HAND = {
@@ -33,8 +30,23 @@ export const createMediaPipe = ({
   delegate = 'GPU',       // falls back to CPU automatically
   maskSmoothing = 0.4,    // 0..0.9, blends each mask with the last one to stop edge flicker
   onReady = null,
+  onStatus = null,        // ({status, message}) whenever loading starts, finishes or fails
+  showProgress = true,    // on-screen chip while models load, and a clear message if they fail
 } = {}) => {
+  const label = hands && segmentation ? 'hand + body tracking' : hands ? 'hand tracking' : 'body tracking'
+  const setStatus = (st, message) => {
+    state.status = st
+    state.message = message || ''
+    if (showProgress) {
+      if (st === 'loading') showStatus(`Loading ${label}…`)
+      else if (st === 'ready') hideStatus()
+      else if (st === 'failed') showStatus(`${label[0].toUpperCase()}${label.slice(1)} couldn't start: ${message}`, {error: true})
+    }
+    onStatus && onStatus({status: st, message})
+  }
   const state = {
+    status: 'idle',
+    message: '',
     ready: false,
     hands: [],
     handsUpdatedAt: 0,
@@ -56,7 +68,7 @@ export const createMediaPipe = ({
   const create = async (taskName, options) => {
     vision = vision || await import('@mediapipe/tasks-vision')
     const Task = vision[taskName]
-    const fileset = await vision.FilesetResolver.forVisionTasks(WASM_URL)
+    const fileset = {wasmLoaderPath: new URL(wasmLoader, location.href).href, wasmBinaryPath: new URL(wasmBinary, location.href).href}
     try {
       return await Task.createFromOptions(fileset, {
         ...options,
@@ -84,6 +96,8 @@ export const createMediaPipe = ({
       return loading
     }
     const jobs = []
+    setStatus('loading')
+    const t0 = performance.now()
     if (hands) {
       jobs.push(create('HandLandmarker', {
         baseOptions: {modelAssetPath: MODELS.hands},
@@ -101,8 +115,14 @@ export const createMediaPipe = ({
     }
     loading = Promise.all(jobs).then(() => {
       state.ready = true
+      console.log(`[mediapipe] ${label} ready in ${Math.round(performance.now() - t0)} ms`)
+      setStatus('ready')
       onReady && onReady()
-    }).catch((e) => console.error('[mediapipe] failed to load', e))
+    }).catch((e) => {
+      console.error('[mediapipe] failed to load', e)
+      const msg = (e && (e.message || e.type)) || String(e)
+      setStatus('failed', msg === 'error' ? 'a model or the runtime could not be downloaded' : msg)
+    })
     return loading
   }
 
@@ -204,6 +224,8 @@ export const createMediaPipe = ({
     pipelineModule,
     load,
     get ready() { return state.ready },
+    get status() { return state.status },
+    get message() { return state.message },
     get hands() { return state.hands },
     get maskTexture() { return state.maskTexture || emptyMask },
     get maskUpdatedAt() { return state.maskUpdatedAt },

@@ -4,7 +4,7 @@ Phantom Code's WebAR component library. It's built on the **open-source 8th Wall
 
 | Component | Reference | 8th Wall feature | Add-on |
 |---|---|---|---|
-| `createFaceMaterial` | Liquid chrome face, VENENO copper-and-lavender chrome, mirror melt, wet glaze | Face Effects | none |
+| `createFaceMaterial` | Liquid chrome face, VENENO copper-and-lavender chrome, mirror melt, rain on the face | Face Effects | none |
 | `createArtworkAlive` | vonmash x xopherwallace framed bust | Image Targets | none |
 | `createMirrorRipple` | "Have you touched virtuality yet": a water mirror that follows the fingertip | Camera pipeline | MediaPipe hands |
 | `createLiquidSmear` | Xbox liquid melt: blue liquid echo behind the person, melting movement | Camera pipeline | MediaPipe selfie segmentation (recommended) |
@@ -56,7 +56,7 @@ const face = createFaceMaterial({preset: 'veneno', fx, mask: '/masks/client.png'
 face.setPreset('wetGlaze')                        // switch live
 face.set({camReflect: 0.8, colorB: '#b8ffe0'})    // tweak live
 ```
-The presets are `liquidChrome`, `veneno`, `mirrorMelt` and `wetGlaze`, each tuned side by side against its reference (`chromePatches` still works as an alias for `veneno`). The camera-chrome looks (liquid chrome, the copper in VENENO, the mirror melt) come from the live camera bent by the face's surface, so they need `fx`. The main settings are `camReflect`, `camWarp`, `camRamp` (a dark/mid/light gradient map, such as copper), `camFringe`, `normalWobble`, `rimIridescence` and `edgeFade`. Masks can either cut the material out (`maskMode: 'cutout'`) or switch to a second chrome colour (`'twoTone'` with `colorB`).
+The presets are `liquidChrome`, `veneno`, `mirrorMelt` and `rain`, each tuned side by side against its reference (`chromePatches` and `wetGlaze` still work as aliases). With `fx`, every reflection comes from the live camera feed (`camEnv`, `camEnvSpread`, `camEnvGain`), so the chrome mirrors the real surroundings. `definition` and `bands` give the chrome crisp edges. `rain`, `rainSpeed`, `rainSize` and `dropRefract` control drops that run down the face, each one refracting the camera like a lens. The camera-chrome looks (liquid chrome, the copper in VENENO, the mirror melt) come from the live camera bent by the face's surface, so they need `fx`. The main settings are `camReflect`, `camWarp`, `camRamp` (a dark/mid/light gradient map, such as copper), `camFringe`, `normalWobble`, `rimIridescence` and `edgeFade`. Masks can either cut the material out (`maskMode: 'cutout'`) or switch to a second chrome colour (`'twoTone'` with `colorB`).
 
 To make custom shapes, paint on `public/templates/face-template.png` (white = effect). It's 8th Wall's exact face layout: a selfie view with the forehead at the top. The `env` option sets the reflections: `'studio'`, `'brand'`, `'sky'`, four colours `[bottom, mid, panel, top]`, or an equirectangular `.jpg`/`.hdr` URL. By default the face mesh includes the eyes and mouth, so materials cover the whole face.
 

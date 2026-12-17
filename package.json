@@ -11,6 +11,7 @@
     "new-project": "node tools/new-project.mjs",
     "make-target": "node tools/make-target.mjs",
     "optimize": "node tools/optimize-assets.mjs",
+    "fetch-models": "node tools/fetch-models.mjs",
     "check": "node tools/check.mjs"
   },
   "dependencies": {

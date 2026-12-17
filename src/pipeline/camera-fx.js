@@ -18,7 +18,8 @@ import {FULLSCREEN_VERT, CAMERA_HEADER} from '../shaders/common.js'
 
 export const createCameraFx = ({
   mirror = null,   // null = auto (mirror the front camera), true/false to force
-  flipY = false,   // set true if the feed shows upside down on a device (calibration flag)
+  flipY = null,    // null = auto. With Face Effects running, 8th Wall hands over the camera
+                   // texture upside down compared with camera-only mode; auto handles both.
 } = {}) => {
   const cameraTexture = new THREE.ExternalTexture()
 
@@ -28,7 +29,7 @@ export const createCameraFx = ({
     tCamera: {value: cameraTexture},
     uCrop: {value: new THREE.Vector4(0, 0, 1, 1)},
     uMirror: {value: 0},
-    uFlipY: {value: flipY ? 1 : 0},
+    uFlipY: {value: flipY ? 1 : 0},   // set for real in onStart when auto
     uResolution: {value: new THREE.Vector2(1, 1)},
     uTime: {value: 0},
   }
@@ -164,6 +165,8 @@ export const createCameraFx = ({
       xr.scene.add(outputMesh)
       const front = config && config.cameraConfig && config.cameraConfig.direction === 'front'
       shared.uMirror.value = (mirror === null ? front : mirror) ? 1 : 0
+      const faceMode = !XR8.__sim && !!XR8.FaceController
+      shared.uFlipY.value = (flipY === null ? faceMode : flipY) ? 1 : 0
       started = true
       setSizes({canvasWidth, canvasHeight, videoWidth, videoHeight})
     },

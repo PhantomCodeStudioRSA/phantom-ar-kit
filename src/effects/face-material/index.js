@@ -8,7 +8,8 @@
 //   face.setPreset('wetGlaze')
 //
 // Shading model (all optional, mixed per preset):
-//   env chrome     - MeshPhysicalMaterial metal/clearcoat reflecting an environment map
+//   reflections    - from the LIVE CAMERA FEED when `fx` is passed (camEnv), so the chrome
+//                    mirrors the real surroundings; a studio/brand env map is only the fallback
 //   camera chrome  - the live camera, bent by the surface normal and colour-graded
 //                    (copper "liquid skin"), with optional RGB fringing
 //   mask           - 'cutout' shows the material only inside the mask; 'twoTone' uses
@@ -70,7 +71,14 @@ const buildMaterial = (opts, uniforms, fx = null) => {
         uniform float uHasMask; uniform sampler2D uMask; uniform float uMaskMode;
         uniform float uMaskEdge; uniform float uMaskNoise;
         uniform vec3 uColorB; uniform float uRoughnessB; uniform float uCamReflectB;
-        uniform float uCamReflect; uniform float uCamWarp; uniform float uCamFringe; uniform float uCamBlur;
+        uniform float uCamReflect; uniform float uCamWarp; uniform float uCamFringe; uniform float uCamBlur; uniform float uCamGamma; uniform float uDripGloss;
+        uniform float uCamEnv; uniform float uCamEnvSpread; uniform float uCamEnvGain; uniform float uAdditive; uniform float uCamEnvSat;
+        uniform float uRain; uniform float uRainSpeed; uniform float uRainSize; uniform float uDropRefract;
+        uniform float uDefinition; uniform float uBands; uniform float uCamBase; uniform float uCamFres; uniform float uSheen;
+        vec2 dropN = vec2(0.0);
+        float dropCover = 0.0;
+        float dropRim = 0.0;
+        float dropSpec = 0.0;
         uniform vec3 uCamTint; uniform float uCamSat; uniform float uCamContrast; uniform float uCamGain;
         uniform vec3 uRamp0; uniform vec3 uRamp1; uniform vec3 uRamp2; uniform float uRampMix;
         uniform float uSpecBoost; uniform float uRimIri; uniform float uEdgeFade;
@@ -89,6 +97,20 @@ const buildMaterial = (opts, uniforms, fx = null) => {
           p3 += dot(p3, p3.yzx + 33.33);
           return fract((p3.xx + p3.yz) * p3.zy);
         }
+        ${useCamera ? `
+        // Camera environment: reflections come from the live camera feed. The reflected ray is
+        // mapped onto the feed (centre = what faces the camera, edges = the surroundings), and
+        // rougher surfaces sample a wider area for a blurrier reflection.
+        vec3 camEnvAt(vec3 r, float rough) {
+          vec2 uv = vec2(0.5) + vec2(-r.x, r.y) * 0.5 * uCamEnvSpread;
+          vec2 bl = vec2(1.0, uResolution.x / uResolution.y) * (0.004 + rough * 0.06);
+          vec3 c = sampleCamera(clamp(uv, 0.0, 1.0)).rgb * 0.4;
+          c += sampleCamera(clamp(uv + vec2(bl.x, 0.0), 0.0, 1.0)).rgb * 0.15;
+          c += sampleCamera(clamp(uv - vec2(bl.x, 0.0), 0.0, 1.0)).rgb * 0.15;
+          c += sampleCamera(clamp(uv + vec2(0.0, bl.y), 0.0, 1.0)).rgb * 0.15;
+          c += sampleCamera(clamp(uv - vec2(0.0, bl.y), 0.0, 1.0)).rgb * 0.15;
+          return pow(c, vec3(2.2));   // sRGB -> linear
+        }` : ''}
         // Drip streaks: thin trails ending in a bead, sliding down (v = 1 is the forehead).
         float dripHeight(vec2 uv) {
           float cols = 38.0;
@@ -123,8 +145,46 @@ const buildMaterial = (opts, uniforms, fx = null) => {
             // Light catches the upper-left of each bead.
             float spec = smoothstep(r * 0.45, 0.0, length(d - vec2(-0.3, 0.3) * r));
             total = max(total, spec * 0.85 + k * 0.15);
+            if (k > dropCover) {
+              dropCover = k;
+              dropN = d / max(r, 1e-3);
+              dropRim = clamp(length(d) / max(r, 1e-3), 0.0, 1.0);
+              dropSpec = spec;
+            }
           }
           return total;
+        }
+        // Rain running down the face: each column of a tall grid carries drops that slide down
+        // at their own speed, wobble a little, and leave a thin wet trail and beads behind them.
+        void rainLayer(vec2 uv, float t, float cols, float seed) {
+          vec2 grid = vec2(cols, cols * 0.45);
+          float cx = floor(uv.x * grid.x);
+          float colR = hash12(vec2(cx, seed));
+          float speed = (0.35 + colR * 0.9) * uRainSpeed;
+          float gy = uv.y * grid.y + t * speed + colR * 10.0;   // drops move towards the chin
+          float cy = floor(gy);
+          vec2 id = vec2(cx, cy);
+          if (hash12(id + seed * 3.1) > uRain) return;
+          vec2 st = vec2(fract(uv.x * grid.x), fract(gy));
+          vec2 c = vec2(0.3 + 0.4 * hash12(id + 5.3), 0.3);
+          c.x += sin(gy * 2.3 + colR * 6.0) * 0.06;               // gentle wobble as it runs
+          float r = uRainSize * (0.6 + 0.6 * hash12(id + 9.7));
+          // Teardrop: squash vertically in cell space (cells are tall), a little rounder at the bottom.
+          vec2 d = (st - c) * vec2(1.0, grid.y / grid.x * 2.2);
+          d.y *= d.y < 0.0 ? 0.85 : 1.25;
+          float k = smoothstep(r, r * 0.6, length(d));
+          // Trail above the drop: a thin wet streak plus a few small beads.
+          float above = st.y - c.y;
+          float trail = smoothstep(r * 0.35, 0.0, abs(st.x - c.x)) * step(0.0, above) * (1.0 - smoothstep(0.0, 0.65, above));
+          vec2 bp = vec2(st.x - c.x, fract(above * 6.0) - 0.5) * vec2(1.0, 0.35);
+          float bead = smoothstep(r * 0.45, r * 0.2, length(bp)) * step(0.0, above) * (1.0 - above) * step(0.5, hash12(vec2(id.x, floor(above * 6.0) + cy)));
+          float cover = max(k, max(trail * 0.35, bead));
+          if (cover > dropCover) {
+            dropCover = cover;
+            dropN = k >= bead ? d / max(r, 1e-3) : bp / max(r * 0.45, 1e-3);
+            dropRim = clamp(length(d) / max(r, 1e-3), 0.0, 1.0) * step(trail * 0.35, k);
+            dropSpec = smoothstep(r * 0.4, 0.0, length(d - vec2(-0.3, 0.35) * r)) * k;
+          }
         }`)
       .replace('#include <alphamap_fragment>', `
         if (uHasMask > 0.5) {
@@ -147,6 +207,12 @@ const buildMaterial = (opts, uniforms, fx = null) => {
           dropK = droplets(vFaceUv, dn);
           normal = normalize(normal + vec3(dn * 0.9, 0.0));
         }
+        if (uRain > 0.0) {
+          // Two layers of running rain, plus the sticky beads above.
+          rainLayer(vFaceUv, -uFaceTime * 0.12, 26.0, 1.0);
+          rainLayer(vFaceUv * 1.37 + 0.21, -uFaceTime * 0.1, 34.0, 7.0);
+          normal = normalize(normal + vec3(dropN * dropCover * 0.9, 0.0));
+        }
         float dripK = 0.0;
         if (uDrips > 0.5) {
           dripK = dripHeight(vFaceUv);
@@ -155,12 +221,36 @@ const buildMaterial = (opts, uniforms, fx = null) => {
       .replace('#include <opaque_fragment>', `
         float facing = clamp(normal.z, 0.0, 1.0);
         float fres = pow(1.0 - facing, 2.0);
+        vec3 camHi = vec3(0.0);
+        vec3 camEnvCol = vec3(0.0);
         ${useCamera ? `
+        // Reflections from the camera feed replace the studio environment.
+        if (uCamEnv > 0.0) {
+          vec3 viewDir = normalize(vViewPosition);
+          vec3 r = reflect(-viewDir, normal);
+          float rough = mix(roughness, uRoughnessB, maskV * step(0.5, uMaskMode));
+          vec3 env = camEnvAt(r, rough) * uCamEnvGain;
+          camEnvCol = env;
+          float lumEnv = dot(env, vec3(0.2126, 0.7152, 0.0722));
+          // Desaturating the reflected feed lets a tinted metal (lavender) keep its colour.
+          env = mix(vec3(lumEnv), env, mix(uCamEnvSat, 1.0, 1.0 - maskV * step(0.5, uMaskMode)));
+          camHi = env * smoothstep(0.35, 1.0, lumEnv);   // bright parts of the feed = highlights
+          if (uAdditive > 0.5) {
+            // Clear coat: Fresnel-weighted reflection of the feed, added over the skin.
+            float F = 0.06 + 0.94 * pow(1.0 - facing, 5.0);
+            outgoingLight = mix(outgoingLight, env * F + camHi * 0.35, uCamEnv);
+          } else {
+            vec3 metal = env * diffuseColor.rgb * (1.0 + fres * 0.4);
+            outgoingLight = mix(outgoingLight, metal, uCamEnv * metalnessFactor);
+          }
+        }
         // Live camera bent by the surface: liquid "skin chrome".
         float camAmt = uCamReflect * mix(1.0, uCamReflectB, maskV * step(0.5, uMaskMode));
         if (camAmt > 0.0) {
           vec2 suv = gl_FragCoord.xy / uResolution;
           vec2 bend = normal.xy * uCamWarp;
+          // Water drops are tiny lenses: they show the scene magnified and upside down.
+          bend -= dropN * dropCover * uDropRefract;
           // Soft blur removes skin detail so it reads as molten metal, not a photo.
           vec2 bl = vec2(uCamBlur, uCamBlur * uResolution.x / uResolution.y);
           vec3 camc = vec3(0.0);
@@ -171,17 +261,35 @@ const buildMaterial = (opts, uniforms, fx = null) => {
               sampleCamera(suv + o + bend).g,
               sampleCamera(suv + o + bend * (1.0 - uCamFringe)).b) * 0.25;
           }
+          // Definition: unsharp mask against the soft version, so features stay crisp.
+          if (uDefinition > 0.0) {
+            vec3 sharp = sampleCamera(suv + bend).rgb;
+            camc = clamp(sharp + (sharp - camc) * uDefinition, 0.0, 1.0);
+          }
+          // Gamma lift first, so the metal reads equally bright on dark and light skin.
+          camc = pow(max(camc, 0.0), vec3(uCamGamma));
           float l = dot(camc, vec3(0.299, 0.587, 0.114));
           camc = mix(vec3(l), camc, uCamSat);
           camc = clamp((camc - 0.5) * uCamContrast + 0.5, 0.0, 1.0);
           // Optional 3-stop gradient map (dark / mid / light) for a uniform metal colour.
           float lg = clamp((l - 0.5) * uCamContrast + 0.5, 0.0, 1.0);
+          // Liquid-metal contour bands give the chrome crisp, defined edges.
+          lg = clamp(lg + uBands * 0.12 * sin(lg * 22.0), 0.0, 1.0);
+          lg = mix(lg, smoothstep(0.0, 1.0, lg), uBands);
           vec3 ramp = lg < 0.5 ? mix(uRamp0, uRamp1, lg * 2.0) : mix(uRamp1, uRamp2, lg * 2.0 - 1.0);
           camc = mix(camc, ramp, uRampMix);
           // Camera pixels are sRGB; the material works in linear light.
           camc = pow(camc, vec3(2.2)) * uCamTint * uCamGain;
           // Only the brightest environment highlights sit on top, so the colour stays the face's.
-          vec3 liquid = camc * (0.9 + fres * 0.5) + max(totalSpecular - 0.6, 0.0) * uSpecBoost;
+          vec3 hi = uCamEnv > 0.0 ? camHi : max(totalSpecular - 0.6, 0.0);
+          // Sharper highlight edges with more definition.
+          hi *= mix(1.0, smoothstep(0.05, 0.25, dot(hi, vec3(0.333))), clamp(uDefinition * 0.5, 0.0, 1.0));
+          vec3 liquid = camc * (uCamBase + fres * uCamFres) + hi * uSpecBoost;
+          // Wet sheen: a Fresnel-weighted reflection of the feed over the whole surface.
+          liquid += camEnvCol * (0.04 + 0.96 * pow(1.0 - facing, 5.0)) * uSheen;
+          // Drops: dark refractive rim and a bright highlight.
+          liquid *= 1.0 - smoothstep(0.6, 1.0, dropRim) * dropCover * 0.55;
+          liquid += vec3(1.0, 0.98, 0.95) * dropSpec * 1.6;
           outgoingLight = mix(outgoingLight, liquid, camAmt);
         }` : ''}
         if (uRimIri > 0.0) {
@@ -195,7 +303,7 @@ const buildMaterial = (opts, uniforms, fx = null) => {
           diffuseColor.a = max(diffuseColor.a, dropK * 0.5);
         }
         if (uDrips > 0.5) {
-          outgoingLight += vec3(1.0, 0.96, 0.9) * dripK * 0.35;
+          outgoingLight += vec3(1.0, 0.96, 0.9) * dripK * uDripGloss;
           diffuseColor.a = max(diffuseColor.a, dripK * 0.35);
         }
         #include <opaque_fragment>`)
@@ -272,10 +380,13 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     uWobble: {value: 0}, uWobbleScale: {value: 6},
     uHasMask: {value: 0}, uMask: {value: null}, uMaskMode: {value: 0}, uMaskEdge: {value: 0.04}, uMaskNoise: {value: 0.05},
     uColorB: {value: new THREE.Color()}, uRoughnessB: {value: 0}, uCamReflectB: {value: 0},
-    uCamReflect: {value: 0}, uCamWarp: {value: 0.1}, uCamFringe: {value: 0}, uCamBlur: {value: 0},
+    uCamReflect: {value: 0}, uCamWarp: {value: 0.1}, uCamFringe: {value: 0}, uCamBlur: {value: 0}, uCamGamma: {value: 1}, uDripGloss: {value: 0.35},
     uCamTint: {value: new THREE.Color(1, 1, 1)}, uCamSat: {value: 1}, uCamContrast: {value: 1}, uCamGain: {value: 1},
     uRamp0: {value: new THREE.Color()}, uRamp1: {value: new THREE.Color()}, uRamp2: {value: new THREE.Color()}, uRampMix: {value: 0},
-    uSpecBoost: {value: 0.5}, uRimIri: {value: 0}, uEdgeFade: {value: 0.6},
+    uSpecBoost: {value: 0.5},
+    uCamEnv: {value: 0}, uCamEnvSpread: {value: 0.6}, uCamEnvGain: {value: 1}, uAdditive: {value: 0}, uCamEnvSat: {value: 1},
+    uRain: {value: 0}, uRainSpeed: {value: 1}, uRainSize: {value: 0.14}, uDropRefract: {value: 0.02},
+    uDefinition: {value: 0}, uBands: {value: 0}, uCamBase: {value: 0.9}, uCamFres: {value: 0.5}, uSheen: {value: 0}, uRimIri: {value: 0}, uEdgeFade: {value: 0.6},
     uDrips: {value: 0}, uDripOffset: {value: 0}, uDroplets: {value: 0}, uDropletSize: {value: 0.2},
   }
 
@@ -305,11 +416,27 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     u.uCamWarp.value = opts.camWarp ?? 0.1
     u.uCamFringe.value = opts.camFringe || 0
     u.uCamBlur.value = opts.camBlur || 0
+    u.uCamGamma.value = opts.camGamma ?? 1
+    u.uDripGloss.value = opts.dripGloss ?? 0.35
     u.uCamTint.value = vec3(opts.camTint || '#ffffff')
     u.uCamSat.value = opts.camSaturation ?? 1
     u.uCamContrast.value = opts.camContrast ?? 1
     u.uCamGain.value = opts.camGain ?? 1
     u.uSpecBoost.value = opts.specBoost ?? 0.5
+    u.uCamEnv.value = fx ? (opts.camEnv ?? 1) : 0
+    u.uCamEnvSpread.value = opts.camEnvSpread ?? 0.6
+    u.uCamEnvGain.value = opts.camEnvGain ?? 1
+    u.uCamEnvSat.value = opts.camEnvSaturation ?? 1
+    u.uRain.value = opts.rain || 0
+    u.uRainSpeed.value = opts.rainSpeed ?? 1
+    u.uRainSize.value = opts.rainSize ?? 0.14
+    u.uDropRefract.value = opts.dropRefract ?? 0.02
+    u.uDefinition.value = opts.definition || 0
+    u.uBands.value = opts.bands || 0
+    u.uCamBase.value = opts.camBase ?? 0.9
+    u.uCamFres.value = opts.camFresnel ?? 0.5
+    u.uSheen.value = opts.sheen || 0
+    u.uAdditive.value = opts.blend === 'additive' ? 1 : 0
     const ramp = opts.camRamp || ['#000000', '#808080', '#ffffff']
     // Ramp stops are applied to sRGB camera values, so keep them in sRGB.
     const srgb = hex => new THREE.Color().setStyle(hex, THREE.SRGBColorSpace).convertLinearToSRGB()
@@ -434,7 +561,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
       return renderer ? applyOptions() : null
     },
     get options() { return {...opts} },
-    presets: Object.keys(PRESETS).filter(k => k !== 'chromePatches'),
+    presets: Object.keys(PRESETS).filter(k => k !== 'chromePatches' && k !== 'wetGlaze'),
   }
 }
 

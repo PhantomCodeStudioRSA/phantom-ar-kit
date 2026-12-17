@@ -33,9 +33,61 @@ try {
     .forEach((d) => { pages[`projects/${d.name}`] = resolve(import.meta.dirname, 'projects', d.name, 'index.html') })
 } catch (e) { /* no projects yet */ }
 
+// MediaPipe runtime + models, self-hosted so the site doesn't depend on Google storage or a CDN.
+// Models are downloaded by `npm run fetch-models` (the deploy workflow runs it); if a model
+// file is missing, the code falls back to Google's URL for it.
+const MP_MODELS = {
+  hands: ['hand_landmarker.task', 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'],
+  selfie: ['selfie_segmenter.task', 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.task'],
+  multiclass: ['selfie_multiclass_256x256.task', 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.task'],
+}
+const mediapipeAssets = () => {
+  let dev = false
+  const wasmDir = resolve(import.meta.dirname, 'node_modules/@mediapipe/tasks-vision/wasm')
+  const modelDir = resolve(import.meta.dirname, 'vendor/mediapipe/models')
+  return {
+    name: 'pak-mediapipe-assets',
+    configResolved(c) { dev = c.command === 'serve' },
+    resolveId(id) { return id === 'virtual:pak-mediapipe' ? '\0virtual:pak-mediapipe' : null },
+    load(id) {
+      if (id !== '\0virtual:pak-mediapipe') return null
+      const lines = []
+      if (dev) {
+        lines.push(`export const wasmLoader = '/vendor/mediapipe/wasm/vision_wasm_internal.js'`)
+        lines.push(`export const wasmBinary = '/vendor/mediapipe/wasm/vision_wasm_internal.wasm'`)
+      } else {
+        lines.push(`export {default as wasmLoader} from '${wasmDir}/vision_wasm_internal.js?url'`)
+        lines.push(`export {default as wasmBinary} from '${wasmDir}/vision_wasm_internal.wasm?url'`)
+      }
+      const entries = Object.entries(MP_MODELS).map(([key, [file, remote]]) => {
+        const local = resolve(modelDir, file)
+        if (!existsSync(local)) return `${key}: '${remote}'`
+        if (dev) return `${key}: '/vendor/mediapipe/models/${file}'`
+        lines.push(`import m_${key} from '${local}?url'`)
+        return `${key}: m_${key}`
+      })
+      lines.push(`export const models = {${entries.join(', ')}}`)
+      return lines.join('\n')
+    },
+    configureServer(server) {
+      server.middlewares.use('/vendor/mediapipe', (req, res, next) => {
+        const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\//, '')
+        const [dir, ...rest] = rel.split('/')
+        const root = dir === 'wasm' ? wasmDir : dir === 'models' ? modelDir : null
+        if (!root) return next()
+        const file = normalize(resolve(root, rest.join('/')))
+        if (!file.startsWith(root) || !existsSync(file)) return next()
+        res.setHeader('Content-Type', TYPES[extname(file)] || 'application/octet-stream')
+        createReadStream(file).pipe(res)
+      })
+    },
+  }
+}
+
 export default defineConfig({
   base: './',
-  plugins: [vendor8thWall()],
+  plugins: [vendor8thWall(), mediapipeAssets()],
+  assetsInclude: ['**/*.task'],
   server: {
     // Tunnels for testing on a phone (camera needs HTTPS): ngrok, cloudflared, etc.
     allowedHosts: ['.ngrok-free.app', '.ngrok-free.dev', '.trycloudflare.com'],

@@ -2,9 +2,11 @@
 //   liquidChrome - the whole face becomes copper liquid chrome of itself, with an iridescent rim
 //   veneno       - copper chrome face with lavender mirror patches on eyes, nose and lips
 //   mirrorMelt   - a liquid-mirror hole over the eyes and nose, reflecting sky and warped features
-//   wetGlaze     - clear wet coat: glossy highlights, water beads and thin drips
+//   rain         - rain on the face: drops run down like rainfall, each a little lens that
+//                  refracts the camera feed, over a wet sheen (alias: wetGlaze)
 //
-// Camera-chrome presets (liquidChrome, veneno, mirrorMelt) need `fx` passed to createFaceMaterial.
+// All presets reflect the live camera feed when `fx` is passed to createFaceMaterial (camEnv);
+// without it they fall back to the `env` map.
 // Every value can be overridden: createFaceMaterial({preset: 'veneno', colorB: '#b8ffe0'})
 
 export const PRESETS = {
@@ -15,27 +17,32 @@ export const PRESETS = {
     roughness: 0.12,
     iridescence: 0,
     opacity: 1,
-    warp: 0.03,             // vertex displacement, as a fraction of face width
+    warp: 0.04,             // vertex displacement, as a fraction of face width
     warpScale: 4,           // noise frequency across the face
     warpSpeed: 0.5,
-    normalWobble: 1.1,      // liquid ripples in the reflection
+    normalWobble: 1.5,      // liquid ripples in the reflection
     wobbleScale: 3.5,
     camReflect: 1,          // 0..1, how much of the live camera makes up the chrome (needs fx)
-    camWarp: 0.045,         // how strongly the surface bends it (keep small: stays on the face)
+    camWarp: 0.075,         // how strongly the surface bends it (keep small: stays on the face)
     camFringe: 0.12,        // RGB split in the bent reflection
-    camBlur: 0.006,         // smooths skin detail into molten metal
+    camBlur: 0.007,         // smooths skin detail into molten metal
+    definition: 0.7,        // crispness: brings back edges and sharp highlights
+    bands: 0.35,            // liquid-metal contour bands
     camTint: '#ffffff',
     camRamp: ['#7a2030', '#f49478', '#fff4ec'],  // gradient map: dark / mid / light
     camRampMix: 0.85,       // 0 = real colours, 1 = pure copper ramp
+    camGamma: 0.7,          // lifts darker skin so the copper stays bright
     camSaturation: 1.3,
     camContrast: 1.5,
     camGain: 1.0,
-    specBoost: 0.8,         // studio highlights on top
+    specBoost: 0.6,         // highlights from bright parts of the camera feed
+    camEnv: 1,              // reflections come from the camera feed
+    camEnvSpread: 0.7,
     rimIridescence: 0.7,    // rainbow film towards the edges
     edgeFade: 0.7,          // soft fade at the face outline, eyes and mouth (0 = hard)
   },
   veneno: {
-    env: ['#3c3678', '#a49ee6', '#ffffff', '#ffffff'],   // bright lavender studio
+    env: ['#221d48', '#8f87da', '#ffffff', '#f4f2ff'],   // lavender studio with dark contrast
     envIntensity: 1.3,
     color: '#ffffff',
     metalness: 1,
@@ -44,24 +51,31 @@ export const PRESETS = {
     warp: 0.004,
     warpScale: 4,
     warpSpeed: 0.3,
-    normalWobble: 0.15,
+    normalWobble: 0.35,
     wobbleScale: 4,
     camReflect: 1,          // the copper part is the face's own image as chrome
     camWarp: 0.05,
-    camBlur: 0.008,
+    camBlur: 0.006,
+    definition: 0.8,
+    bands: 0.3,
     camTint: '#ffffff',
     camRamp: ['#3a1204', '#e07128', '#ffd0a0'],  // copper
     camRampMix: 1,
+    camGamma: 0.55,
     camSaturation: 1,
     camContrast: 1.4,
     camGain: 1.0,
-    specBoost: 0.5,
+    specBoost: 0.4,
+    camEnv: 1,              // lavender patches mirror the camera feed
+    camEnvSpread: 0.9,
+    camEnvGain: 2.4,
+    camEnvSaturation: 0.1,  // inside the patches: the feed's light and dark, in lavender
     mask: 'patches',        // eye band, nose bridge, lips; or a URL painted on the face template
     maskMode: 'twoTone',    // inside the mask: a second chrome
     maskSeed: 7,
     maskEdge: 0.03,
     maskNoise: 0.03,
-    colorB: '#e6e2ff',      // lavender mirror chrome
+    colorB: '#b4a8ff',      // lavender mirror chrome
     roughnessB: 0.03,
     camReflectB: 0.08,      // patches reflect the environment, not the face
     rimIridescence: 0,
@@ -79,45 +93,60 @@ export const PRESETS = {
     warpSpeed: 0.9,
     normalWobble: 0.55,
     wobbleScale: 3,
-    camReflect: 0.75,       // strongly refracted camera: sky and warped features
-    camWarp: 0.32,
-    camFringe: 0.08,        // rainbow edges on the warped streaks
+    camReflect: 1,          // the mirror IS the camera, refracted: background and warped features
+    camWarp: 0.45,
+    camFringe: 0.05,        // rainbow edges on the warped streaks
+    definition: 0.8,
     camSaturation: 1.0,
     camContrast: 1.3,
-    camTint: '#ffffff',
-    specBoost: 0.4,
+    camTint: '#eef4ff',
+    camGain: 1.15,
+    camGamma: 0.85,
+    specBoost: 0.3,
+    camEnv: 1,
+    camEnvSpread: 1,
     mask: 'melt',
     maskMode: 'cutout',
     maskSeed: 3,
     maskEdge: 0.015,        // crisp, irregular edge
     maskNoise: 0.08,
-    rimIridescence: 0.06,
+    rimIridescence: 0,
     edgeFade: 0.25,
   },
-  wetGlaze: {
+  rain: {
     env: 'studio',
-    envIntensity: 1.5,
-    blend: 'additive',      // adds only highlights: the skin underneath is untouched
-    ior: 1.7,               // stronger wet reflections
-    color: '#000000',
+    color: '#ffffff',
     metalness: 0,
-    roughness: 0.06,
-    clearcoat: 1,
-    clearcoatRoughness: 0.03,
+    roughness: 0.05,
     opacity: 1,
     warp: 0.002,
     warpScale: 10,
     warpSpeed: 0.4,
-    normalWobble: 0.3,
+    normalWobble: 0.15,
     wobbleScale: 10,
-    camReflect: 0,
-    droplets: 0.85,         // 0..1 bead density
-    dropletSize: 0.3,
-    drips: true,
-    dripSpeed: 0.02,
+    camReflect: 1,          // the face shows through the water, refracted by each drop
+    camWarp: 0.006,
+    camBase: 1.0,
+    camFresnel: 0.1,
+    camSaturation: 1.12,    // wet skin: a little richer and darker
+    camContrast: 1.08,
+    camGain: 0.95,
+    camEnv: 1,
+    camEnvSpread: 0.8,
+    camEnvGain: 1.6,
+    sheen: 0.8,             // wet reflection of the feed
+    specBoost: 0.5,
+    rain: 0.7,              // 0..1 how many running drops
+    rainSpeed: 1,           // how fast they run down
+    rainSize: 0.2,
+    dropRefract: 0.045,     // lens strength of each drop
+    droplets: 0.55,         // small sticky beads
+    dropletSize: 0.22,
+    drips: false,
     edgeFade: 0.7,
   },
 }
 
-// Older name kept so existing projects keep working.
+// Older names kept so existing projects keep working.
 PRESETS.chromePatches = PRESETS.veneno
+PRESETS.wetGlaze = PRESETS.rain

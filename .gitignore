@@ -5,3 +5,5 @@ dist/
 # Local test footage for the desktop simulator (keep client/third-party clips out of git)
 public/test-media/
 .check/
+# MediaPipe models (downloaded by npm run fetch-models / the deploy workflow)
+vendor/

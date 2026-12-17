@@ -160,3 +160,24 @@ canvas#camerafeed {
 
 .pak-error h2 { margin: 0; }
 .pak-error p { margin: 0; opacity: 0.8; max-width: 320px; }
+
+.pak-status {
+  position: fixed;
+  left: 50%;
+  top: calc(120px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  z-index: 46;
+  max-width: 86vw;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 0.3s ease;
+}
+
+.pak-status.pak-hidden { opacity: 0; pointer-events: none; }
+.pak-status-error { background: rgba(160, 20, 40, 0.85); }
