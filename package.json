@@ -18,6 +18,9 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@8thwall/engine": "^0.1.0",
+    "@8thwall/landing-page": "^1.0.0",
+    "@8thwall/xrextras": "^1.0.0",
     "@mediapipe/face_mesh": "^0.4.1633559619",
     "@mediapipe/hands": "^0.4.1675469240",
     "@mediapipe/selfie_segmentation": "^0.1.1675465747",

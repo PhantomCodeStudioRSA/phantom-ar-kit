@@ -54,14 +54,25 @@ export const loadEngine = async (mode) => {
     return installXr8Sim({source: sim || 'webcam'})
   }
 
+  // ?engine=local loads the engine from node_modules (npm run dev only), for testing the real
+  // engine on a desktop with a webcam or fake camera.
+  const local = new URLSearchParams(location.search).get('engine') === 'local'
+  const nm = '/vendor/8thwall/'
   if (!window.XR8) {
-    await loadScript(ENGINE_URL, {'data-preload-chunks': CHUNKS[mode] || ''})
+    await loadScript(local ? `${nm}engine/xr.js` : ENGINE_URL, {'data-preload-chunks': CHUNKS[mode] || ''})
   }
   await Promise.all([
-    window.XRExtras ? null : loadScript(XREXTRAS_URL),
-    window.LandingPage ? null : loadScript(LANDING_URL),
+    window.XRExtras ? null : loadScript(local ? `${nm}xrextras/xrextras.js` : XREXTRAS_URL),
+    window.LandingPage ? null : loadScript(local ? `${nm}landing-page/landing-page.js` : LANDING_URL),
   ])
-  return waitForXr()
+  const XR8 = await waitForXr()
+  // The engine's three.js renderer always calls XR8.XrController.updateCameraProjectionMatrix,
+  // but XrController only exists when the image-target/SLAM chunk is loaded. Face and camera
+  // modes don't need that 3.8 MB chunk, so give the renderer a harmless stand-in instead.
+  if (!XR8.XrController && !XR8.__sim && (mode === 'face' || mode === 'camera')) {
+    XR8.XrController = {updateCameraProjectionMatrix: () => {}, recenter: () => {}}
+  }
+  return XR8
 }
 
 export const startExperience = async ({
@@ -140,7 +151,9 @@ export const startExperience = async ({
   XR8.run({
     canvas,
     cameraConfig: {direction: direction === 'front' ? XR8.XrConfig.camera().FRONT : XR8.XrConfig.camera().BACK},
-    allowedDevices: XR8.XrConfig.device().MOBILE_AND_HEADSETS,
+    // ?desktop allows laptops and desktops too (for testing with a webcam).
+    allowedDevices: new URLSearchParams(location.search).has('desktop')
+      ? XR8.XrConfig.device().ANY : XR8.XrConfig.device().MOBILE_AND_HEADSETS,
   })
 
   return XR8

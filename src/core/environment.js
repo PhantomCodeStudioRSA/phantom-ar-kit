@@ -73,5 +73,7 @@ export const createEnvironment = async (renderer, source = 'studio') => {
     tex.dispose()
   }
   pmrem.dispose()
+  // Unbind the PMREM shaders we just deleted, so 8th Wall doesn't restore a deleted program.
+  renderer.resetState()
   return env
 }

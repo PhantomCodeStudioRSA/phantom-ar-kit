@@ -84,6 +84,9 @@ export const uiPipelineModule = ({hintText} = {}) => ({
     hideLoader()
     if (hintText !== false) showHint(hintText)
   },
+  listeners: [
+    {event: 'facecontroller.facefound', process: () => hideHint()},
+  ],
   onException: (e) => {
     console.error('[phantom-ar-kit]', e)
     showError()

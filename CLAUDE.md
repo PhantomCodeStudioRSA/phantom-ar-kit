@@ -31,7 +31,11 @@ This is Phantom Code's WebAR component library: the open-source 8th Wall engine,
 5. Run `npm run check -- <name>` and look at `.check/*.png`.
 6. Match against the reference. Put clean test footage in `public/test-media/` (it's gitignored), open `demos/<name>.html?sim=/test-media/<clip>.mp4` headlessly, and compare screenshots side by side with the reference frames. Under `npm run dev`, the simulator runs real MediaPipe face, hand and selfie tracking (legacy solutions packages in devDependencies), and the face drives 8th Wall's exact mesh (`tools/sim/face-mesh-8thwall.json`). Test on a phone before shipping.
 
+## Testing on the real engine (not the simulator)
+`npm run dev`, then open a page with `?engine=local&desktop`. This loads the actual 8th Wall engine from node_modules (served raw at `/vendor/8thwall/...` by a Vite plugin) and allows desktop webcams. Headless Chrome can feed a clip as the camera with `--use-file-for-fake-video-capture=clip.y4m` (convert with ffmpeg). Face tracking works this way. Image-target detection did not trigger under headless SwiftShader, so test image targets on a phone.
+
 ## 8th Wall facts that matter here
+- The engine's three.js renderer calls `XR8.XrController.updateCameraProjectionMatrix` even when the image-target/SLAM chunk isn't loaded. In face and camera modes, `loadEngine` installs a small stand-in so it doesn't crash ("Oops, something went wrong").
 - Open-source engine: Face Effects, Image Targets and Sky Effects, but **no SLAM and no hand tracking**. Image targets still use the chunk name `slam`.
 - Face events: `facecontroller.faceloading`, `facescanning` (geometry) and `facefound`/`faceupdated`/`facelost` (pose plus vertices).
 - Image events: `reality.imagefound`/`imageupdated`/`imagelost`. The print lies in the anchor's XY plane, facing +Z, sized `scaledWidth` x `scaledHeight`.

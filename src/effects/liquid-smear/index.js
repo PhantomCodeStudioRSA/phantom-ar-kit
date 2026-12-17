@@ -31,7 +31,7 @@ void main() {
     vec2 v = screenToVideo(vUv);
     m = texture2D(tMask, v).r;
   } else {
-    m = smoothstep(0.03, 0.12, abs(lum(sampleCamera(vUv).rgb) - texture2D(tPrev, vUv).a));
+    m = smoothstep(0.08, 0.25, abs(lum(sampleCamera(vUv).rgb) - texture2D(tPrev, vUv).a));
   }
   gl_FragColor = vec4(smoothstep(0.35, 0.65, m), 0.0, 0.0, 1.0);
 }
