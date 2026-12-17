@@ -48,6 +48,12 @@ gl_FragColor = vec4(sampleCamera(vUv + o).r, sampleCamera(vUv).g, sampleCamera(v
 ## Liquid chrome on 3D meshes
 Use MeshPhysicalMaterial (metalness 1, roughness about 0.05, iridescence) with an environment from `createEnvironment(renderer, 'brand')`. Patch it with `onBeforeCompile`: add noise displacement along the normal in `begin_vertex`, add normal wobble after `normal_fragment_maps`, and for skin-toned chrome mix in `sampleCamera(gl_FragCoord.xy / uResolution + normal.xy * k)` before `opaque_fragment`. See `src/effects/face-material`.
 
+## Colour spaces (a common bug)
+Full-screen camera shaders output the camera's sRGB values directly, so pass colours with `rawColor(hex)` or `hexToRgb(hex)`. A plain `new THREE.Color(hex)` is linear and will look too dark. Inside three.js lit materials, convert camera samples with `pow(c, vec3(2.2))` before mixing them with lighting, or the result looks washed out.
+
+## Matching a reference
+Put clean footage in `public/test-media/`, run the demo with `?sim=/test-media/clip.mp4` under `npm run dev` (it uses real MediaPipe tracking), screenshot it headlessly, and compare side by side with reference frames. Adjust one group of settings at a time (colour, then shape, then motion).
+
 ## Performance
 - Render heavy passes at 0.5 scale. Use HalfFloat targets for flow and state.
 - Keep sample loops at 12 or fewer iterations and avoid dependent loops on budget Android phones.

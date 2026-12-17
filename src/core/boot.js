@@ -97,7 +97,9 @@ export const startExperience = async ({
   const trackingModules = []
   if (mode === 'face') {
     XR8.FaceController.configure({
-      meshGeometry: [XR8.FaceController.MeshGeometry.FACE],
+      // Face plus eye and mouth fill, so face materials cover the whole face like the references.
+      meshGeometry: [XR8.FaceController.MeshGeometry.FACE, XR8.FaceController.MeshGeometry.EYES,
+        XR8.FaceController.MeshGeometry.MOUTH],
       coordinates: {mirroredDisplay: direction === 'front'},
       maxDetections: 1,
       ...face,

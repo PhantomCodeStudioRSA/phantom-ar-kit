@@ -1,8 +1,38 @@
 import {startExperience, createCameraFx, createFaceMaterial} from '../src/index.js'
 import {optionBar, debugPanel} from './demo-helpers.js'
 
+const params = new URLSearchParams(location.search)
 const fx = createCameraFx()   // no output of its own; lets the chrome reflect the camera
-const face = createFaceMaterial({preset: 'liquidChrome', fx})
+const initial = params.get('preset') || 'liquidChrome'
+const face = createFaceMaterial({preset: initial, fx})
+
+const SLIDERS = {
+  roughness: [0, 1, 0.01],
+  warp: [0, 0.06, 0.001],
+  warpSpeed: [0, 3, 0.01],
+  normalWobble: [0, 2, 0.01],
+  camReflect: [0, 1, 0.01],
+  camWarp: [0, 0.4, 0.005],
+  camFringe: [0, 1, 0.01],
+  camTint: 'color',
+  camSaturation: [0, 3, 0.01],
+  camContrast: [0.2, 3, 0.01],
+  camGain: [0.2, 2, 0.01],
+  colorB: 'color',
+  maskEdge: [0.002, 0.2, 0.001],
+  maskNoise: [0, 0.3, 0.005],
+  rimIridescence: [0, 2, 0.01],
+  edgeFade: [0, 1, 0.01],
+  droplets: [0, 1, 0.01],
+  dropletSize: [0.05, 0.5, 0.01],
+  dripSpeed: [0, 0.2, 0.001],
+}
+
+let gui = null
+const panel = () => {
+  if (gui) gui.destroy()
+  gui = debugPanel(`Face: ${face.options.preset || initial}`, face.options, SLIDERS, changes => face.set(changes))
+}
 
 startExperience({
   mode: 'face',
@@ -10,21 +40,10 @@ startExperience({
   analytics: {experience: 'demo-face-material', debug: true},
   hint: 'Look at the camera',
   onReady: () => {
-    optionBar(face.presets, (name) => face.setPreset(name), 'liquidChrome')
-    const o = face.options
-    debugPanel('Face material', o, {
-      color: 'color',
-      metalness: [0, 1, 0.01],
-      roughness: [0, 1, 0.01],
-      iridescence: [0, 1, 0.01],
-      opacity: [0, 1, 0.01],
-      warp: [0, 0.06, 0.001],
-      warpScale: [0.5, 20, 0.1],
-      warpSpeed: [0, 3, 0.01],
-      normalWobble: [0, 2, 0.01],
-      glitter: [0, 3, 0.01],
-      camReflect: [0, 1, 0.01],
-      camWarp: [0, 0.5, 0.005],
-    }, changes => face.set(changes))
+    optionBar(face.presets, (name) => {
+      face.setPreset(name, {preset: name})
+      panel()
+    }, initial)
+    panel()
   },
 })

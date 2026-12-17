@@ -4,7 +4,10 @@
 //   mask : a rough skin-colour segmentation (YCbCr thresholds), 256 x 256
 // Good enough to see the effects react; not a substitute for testing on a phone.
 
-export const createMediaPipeSim = () => {
+import {getSimTracking} from './tracking.js'
+
+export const createMediaPipeSim = ({hands = false, segmentation = false} = {}) => {
+  let tracking = null
   const size = 256
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
@@ -31,6 +34,10 @@ export const createMediaPipeSim = () => {
   // Fake fingertip: the far end of the skin run that touches the right edge (an arm
   // reaching in from the right, like the reference clip). Falls back to a sweep.
   const fakeHands = (video) => {
+    if (video && (hands || segmentation)) {
+      tracking = tracking || getSimTracking(video).enable({hands: !!hands, segmentation: !!segmentation})
+    }
+    if (tracking && !tracking.failed) return tracking.results.hands
     if (video) {
       const skin = skinMap(video)
       let best = null
@@ -64,8 +71,20 @@ export const createMediaPipeSim = () => {
 
   // Returns 4 Float32Array masks like the multiclass model: bg, hair, body skin, face skin.
   const masks = (video) => {
-    const skin = skinMap(video)
+    tracking = tracking || getSimTracking(video).enable({hands: !!hands, segmentation: !!segmentation})
     const n = size * size
+    const skin = skinMap(video)
+    const person = tracking && !tracking.failed && tracking.results.mask
+    if (person) {
+      // Real person mask; skin = person pixels that are skin-coloured (stands in for the
+      // multiclass model's skin classes).
+      const body = new Float32Array(n)
+      for (let i = 0; i < n; i++) body[i] = person[i] * skin[i]
+      const bgReal = person.map(v => 1 - v)
+      const zero = new Float32Array(n)
+      const wrapR = a => ({width: size, height: size, getAsFloat32Array: () => a, close: () => {}})
+      return [wrapR(bgReal), wrapR(zero), wrapR(body), wrapR(zero)]
+    }
     const bg = skin.map(v => 1 - v)
     const zero = new Float32Array(n)
     const wrap = a => ({width: size, height: size, getAsFloat32Array: () => a, close: () => {}})

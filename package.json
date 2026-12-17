@@ -1,6 +1,6 @@
 {
   "name": "phantom-ar-kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Phantom Code WebAR component kit, built on the open-source 8th Wall engine with MediaPipe add-ons.",
   "type": "module",
@@ -18,6 +18,9 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@mediapipe/face_mesh": "^0.4.1633559619",
+    "@mediapipe/hands": "^0.4.1675469240",
+    "@mediapipe/selfie_segmentation": "^0.1.1675465747",
     "vite": "^8.0.0"
   }
 }

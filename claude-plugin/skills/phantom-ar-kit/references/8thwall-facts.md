@@ -23,7 +23,8 @@
   - `facefound` and `faceupdated`: detail is `{id, transform: {position, rotation, scale, scaledWidth, scaledHeight, scaledDepth}, vertices, normals, attachmentPoints}`.
   - `facelost`: detail is `{id}`.
 - Attachment points: forehead, eyebrows (inner, middle, outer), ears, cheeks, noseBridge, noseTip, eyes, eye outer corners, upperLip, lowerLip, mouth, mouth corners and chin. There are also ear points (lobe, canal, helix).
-- Face textures follow 8th Wall's face template, with the forehead at the top and flipY true.
+- Face textures follow 8th Wall's face template, with the forehead at the top and flipY true. The mesh uses MediaPipe's 468-point topology (plus 10 iris points). The template is a selfie view: the subject's right eye sits on the image's right. The kit has `public/templates/face-template.png` and measured feature positions in `src/effects/face-material/masks.js`.
+- Pass `meshGeometry: ['face', 'eyes', 'mouth']` to fill the eye and mouth holes, which the kit does by default.
 
 ## Image Targets
 - Make them with `npx @8thwall/image-target-cli` (or the kit's `npm run make-target`). It outputs a JSON file plus a luminance image, and supports flat, cylinder and cone targets.

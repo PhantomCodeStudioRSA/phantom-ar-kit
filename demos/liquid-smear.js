@@ -2,12 +2,15 @@ import {startExperience, createCameraFx, createMediaPipe, createLiquidSmear} fro
 import {debugPanel} from './demo-helpers.js'
 
 const params = new URLSearchParams(location.search)
-// ?whole=1 melts the whole frame (no segmentation, lighter on budget phones).
+// ?whole=1 skips segmentation and melts on motion alone (lighter on budget phones).
 const usePersonMask = !params.has('whole')
 
 const fx = createCameraFx()
-const mp = usePersonMask ? createMediaPipe({segmentation: 'selfie', fps: 20}) : null
-const settings = {advect: 1.8, gain: 1.4, recovery: 0.05, swirl: 0.004, threshold: 0.012, tint: 0.6, gloss: 0.2}
+const mp = usePersonMask ? createMediaPipe({segmentation: 'selfie', fps: 24}) : null
+const settings = {
+  echo: 0.95, echoLength: 0.975, echoSpread: 3, halo: 0.8, advect: 1.8, gain: 1.2, recovery: 0.07,
+  swirl: 0.004, threshold: 0.018, gloss: 0.9, edgeTint: 0.5,
+}
 const smear = createLiquidSmear({fx, mp, ...settings})
 
 startExperience({
@@ -18,13 +21,17 @@ startExperience({
   hint: 'Move to melt',
   onReady: () => {
     debugPanel('Liquid smear', settings, {
+      echo: [0, 1, 0.01],
+      echoLength: [0.5, 0.995, 0.001],
+      echoSpread: [0, 6, 0.05],
+      halo: [0, 2, 0.01],
       advect: [0, 6, 0.01],
       gain: [0, 8, 0.01],
       recovery: [0.005, 0.2, 0.001],
       swirl: [0, 0.02, 0.0001],
       threshold: [0.001, 0.06, 0.001],
-      tint: [0, 1, 0.01],
-      gloss: [0, 1.5, 0.01],
+      gloss: [0, 2, 0.01],
+      edgeTint: [0, 1, 0.01],
     }, changes => smear.set(changes))
   },
 })

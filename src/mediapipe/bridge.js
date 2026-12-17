@@ -77,7 +77,7 @@ export const createMediaPipe = ({
     if (loading) return loading
     if (window.XR8 && window.XR8.__sim) {
       loading = import('../../tools/sim/mediapipe-sim.js').then((m) => {
-        sim = m.createMediaPipeSim()
+        sim = m.createMediaPipeSim({hands, segmentation})
         state.ready = true
         onReady && onReady()
       })
@@ -159,7 +159,7 @@ export const createMediaPipe = ({
       if (hands) state.hands = sim.fakeHands(video)
       if (segmentation) {
         const m = sim.masks(video)
-        writeMask(segmentation === 'selfie' ? [m[2]] : m)
+        writeMask(segmentation === 'selfie' ? [{...m[0], getAsFloat32Array: () => m[0].getAsFloat32Array().map(v => 1 - v)}] : m)
       }
       return
     }

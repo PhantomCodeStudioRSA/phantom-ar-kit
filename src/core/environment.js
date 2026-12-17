@@ -2,12 +2,15 @@
 //
 //   'studio' - neutral softbox room (three.js RoomEnvironment)
 //   'brand'  - gradient dome with light panels in the brand palette; gives coloured chrome
+//   'sky'    - pale blue sky dome with white panels; an outdoor mirror look
 //   url      - your own equirectangular .jpg/.png/.hdr (best for a signature client look)
 
 import * as THREE from 'three'
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js'
 import {getBrand} from './brand.js'
+
+const SKY = ['#d9dde3', '#8fbff0', '#ffffff', '#cfe6ff']
 
 const brandScene = (palette) => {
   const scene = new THREE.Scene()
@@ -47,6 +50,7 @@ const brandScene = (palette) => {
   return scene
 }
 
+// `source` may also be an array of 4 colours [bottom, mid, panel, top] for a custom chrome dome.
 export const createEnvironment = async (renderer, source = 'studio') => {
   renderer.resetState()   // 8th Wall shares this GL context; resync three's cache first
   const pmrem = new THREE.PMREMGenerator(renderer)
@@ -55,6 +59,10 @@ export const createEnvironment = async (renderer, source = 'studio') => {
     env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
   } else if (source === 'brand') {
     env = pmrem.fromScene(brandScene(getBrand().palette), 0.02).texture
+  } else if (Array.isArray(source)) {
+    env = pmrem.fromScene(brandScene(source), 0.02).texture
+  } else if (source === 'sky') {
+    env = pmrem.fromScene(brandScene(SKY), 0.02).texture
   } else {
     const isHdr = /\.hdr($|\?)/i.test(source)
     const tex = await (isHdr ? new HDRLoader() : new THREE.TextureLoader()).loadAsync(source)

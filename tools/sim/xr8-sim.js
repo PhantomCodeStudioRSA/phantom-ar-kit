@@ -8,6 +8,8 @@
 // Use it to check shaders, layout and tuning; test tracking on a real phone.
 
 import * as THREE from 'three'
+import faceMesh8w from './face-mesh-8thwall.json'
+import {getSimTracking} from './tracking.js'
 
 const coverCrop = (vw, vh, cw, ch) => {
   const va = vw / vh
@@ -40,6 +42,67 @@ const faceGeometry = () => {
   return {vertices, normals, uvs, indices, pointsPerDetection: pos.count}
 }
 
+// Real face: MediaPipe's 468 landmarks drive 8th Wall's own face mesh (same topology),
+// so UVs, masks and textures land exactly where they will on a phone.
+const realFace = () => {
+  const count = faceMesh8w.positions.length / 3
+  const uvs = []
+  for (let i = 0; i < count; i++) uvs.push({u: faceMesh8w.uvs[i * 2], v: faceMesh8w.uvs[i * 2 + 1]})
+  // Same parts 8th Wall returns for FaceController meshGeometry: face, plus eyes and mouth fill.
+  const parts = (window.XR8 && window.XR8.__simFaceParts) || ['face']
+  const tri = [
+    ...faceMesh8w.indices,
+    ...(parts.includes('eyes') ? faceMesh8w.eyeIndices : []),
+    ...(parts.includes('mouth') ? faceMesh8w.mouthIndices : []),
+  ]
+  const geo = new THREE.BufferGeometry()
+  const pos = new Float32Array(count * 3)
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  let flip = null
+  const indicesFor = f => Array.from({length: tri.length / 3}, (_, i) => (f
+    ? {a: tri[i * 3], b: tri[i * 3 + 2], c: tri[i * 3 + 1]}
+    : {a: tri[i * 3], b: tri[i * 3 + 1], c: tri[i * 3 + 2]}))
+
+  // Landmarks (video uv, z relative to width) -> camera-space vertices that project back
+  // onto the same pixels through the sim's perspective camera.
+  const build = (lms, {crop, mirror, camera}) => {
+    const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+    const aspect = camera.aspect
+    const videoWorldWidth = (2 * tanY * aspect) / crop[2]
+    const base = 2.0
+    for (let i = 0; i < count; i++) {
+      const lm = lms[Math.min(i, lms.length - 1)]
+      let sx = (lm.x - crop[0]) / crop[2]
+      if (mirror) sx = 1 - sx
+      const sy = 1 - (lm.y - crop[1]) / crop[3]
+      const d = base + lm.z * videoWorldWidth * base
+      pos[i * 3] = (sx * 2 - 1) * tanY * aspect * d
+      pos[i * 3 + 1] = (sy * 2 - 1) * tanY * d
+      pos[i * 3 + 2] = -d
+    }
+    if (flip === null) {
+      // Pick the winding that faces the camera (nose triangle normal must point to +z).
+      const v = k => new THREE.Vector3(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2])
+      const [a, b, c] = [tri[0], tri[1], tri[2]]
+      const n = new THREE.Vector3().crossVectors(v(b).sub(v(a)), v(c).sub(v(a)))
+      const centre = v(a)
+      flip = n.dot(centre) > 0
+    }
+    geo.setIndex(indicesFor(flip).flatMap(t => [t.a, t.b, t.c]))
+    geo.attributes.position.needsUpdate = true
+    geo.computeVertexNormals()
+    const nor = geo.attributes.normal.array
+    const vertices = []
+    const normals = []
+    for (let i = 0; i < count; i++) {
+      vertices.push({x: pos[i * 3], y: pos[i * 3 + 1], z: pos[i * 3 + 2]})
+      normals.push({x: nor[i * 3], y: nor[i * 3 + 1], z: nor[i * 3 + 2]})
+    }
+    return {vertices, normals}
+  }
+  return {count, uvs, indicesFor, build, get flip() { return flip }}
+}
+
 export const installXr8Sim = async ({source = 'webcam'} = {}) => {
   const modules = []
   const sim = {mode: 'camera', imageTargets: [], faceConfig: {}}
@@ -62,7 +125,10 @@ export const installXr8Sim = async ({source = 'webcam'} = {}) => {
     },
     FaceController: {
       MeshGeometry: {FACE: 'face', MOUTH: 'mouth', EYES: 'eyes', IRIS: 'iris'},
-      configure: (o) => { sim.faceConfig = o },
+      configure: (o) => {
+        sim.faceConfig = o
+        window.XR8.__simFaceParts = o.meshGeometry || ['face']
+      },
       pipelineModule: () => {
         sim.mode = 'face'
         return {name: 'facecontroller'}
@@ -167,10 +233,13 @@ export const installXr8Sim = async ({source = 'webcam'} = {}) => {
 
     // Simulated tracking content.
     let face = null
+    let real = null
+    const tracking = getSimTracking(video)
+    const cropArr = coverCrop(video.videoWidth, video.videoHeight, cw, ch)
     if (sim.mode === 'face') {
-      face = faceGeometry()
-      dispatch('facecontroller.faceloading', {maxDetections: 1, pointsPerDetection: face.pointsPerDetection, indices: face.indices, uvs: face.uvs})
-      dispatch('facecontroller.facescanning', {maxDetections: 1, pointsPerDetection: face.pointsPerDetection, indices: face.indices, uvs: face.uvs})
+      tracking.enable({face: true})
+      real = realFace()
+      face = faceGeometry()   // fallback if real tracking can't load
     }
     if (sim.mode === 'image') {
       const t = sim.imageTargets[0]
@@ -194,7 +263,34 @@ export const installXr8Sim = async ({source = 'webcam'} = {}) => {
     const frame = () => {
       const time = (performance.now() - t0) / 1000
       upload()
-      if (face) {
+      if (real && !tracking.failed) {
+        const lms = tracking.results.face
+        if (lms && window.__simDebug) window.__simDebug(lms, cropArr, mirror)
+        if (lms) {
+          const {vertices, normals} = real.build(lms, {crop: cropArr, mirror, camera})
+          if (!real.loaded) {
+            real.loaded = true
+            const ev = {maxDetections: 1, pointsPerDetection: real.count, indices: real.indicesFor(real.flip), uvs: real.uvs}
+            dispatch('facecontroller.faceloading', ev)
+            dispatch('facecontroller.facescanning', ev)
+          }
+          dispatch(real.found ? 'facecontroller.faceupdated' : 'facecontroller.facefound', {
+            id: 0,
+            transform: {position: {x: 0, y: 0, z: 0}, rotation: new THREE.Quaternion(), scale: 1, scaledWidth: 1, scaledHeight: 1, scaledDepth: 1},
+            vertices, normals, attachmentPoints: {},
+          })
+          real.found = true
+        } else if (real.found) {
+          dispatch('facecontroller.facelost', {id: 0})
+          real.found = false
+        }
+      } else if (face) {
+        if (!face.sent) {
+          face.sent = true
+          const ev = {maxDetections: 1, pointsPerDetection: face.pointsPerDetection, indices: face.indices, uvs: face.uvs}
+          dispatch('facecontroller.faceloading', ev)
+          dispatch('facecontroller.facescanning', ev)
+        }
         const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(time * 0.7) * 0.15, Math.sin(time * 0.5) * 0.35, 0))
         dispatch('facecontroller.faceupdated', {
           id: 0,

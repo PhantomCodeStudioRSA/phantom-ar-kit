@@ -22,7 +22,7 @@ All exports come from `src/index.js`.
 URL flags: `?sim=webcam` or `?sim=<video>` runs the desktop simulator.
 
 ### Brand
-`setBrand({name, logoUrl, watermark, colors: {primary, accent, background, text}, palette: [4 hex], fontFamily, scanHint})`, `getBrand()`, `hexToRgb(hex)` (returns 0..1 values).
+`rawColor(hex)` returns a THREE.Color holding the sRGB value as-is; use it for colours in camera shaders. `setBrand({name, logoUrl, watermark, colors: {primary, accent, background, text}, palette: [4 hex], fontFamily, scanHint})`, `getBrand()`, `hexToRgb(hex)` (returns 0..1 values).
 
 ### Analytics
 `initAnalytics({experience, endpoint, debug})` and `track(event, params)`. The automatic events are `session_start`, `session_end` (with seconds), `camera_started`, `camera_failed`, `face_found`, `target_found`, `target_lost`, `photo_taken`, `video_recorded`, `shared`, `downloaded`, `effect_triggered` and `content_loaded`.
@@ -50,11 +50,11 @@ URL flags: `?sim=webcam` or `?sim=<video>` runs the desktop simulator.
 
 | Factory | Key options | `set()` keys |
 |---|---|---|
-| `createFaceMaterial({preset, fx, ...})` | presets `liquidChrome`, `chromePatches`, `mirrorMelt`, `wetGlaze`; `env`, `color`, `metalness`, `roughness`, `iridescence`, `opacity`, `warp`, `warpScale`, `warpSpeed`, `normalWobble`, `mask` (`'patches'`/`'melt'`/url), `camReflect`, `camWarp`, `drips`, `dripSpeed`, `glitter` | any option (rebuilds the material); also `setPreset(name, overrides)` |
+| `createFaceMaterial({preset, fx, ...})` | presets `liquidChrome`, `veneno` (alias `chromePatches`), `mirrorMelt`, `wetGlaze`; material: `env` ('studio'/'brand'/'sky'/4 colours/url), `envIntensity`, `color`, `metalness`, `roughness`, `clearcoat`, `iridescence`, `opacity`, `ior`, `blend` ('normal'/'additive'); motion: `warp`, `warpScale`, `warpSpeed`, `normalWobble`, `wobbleScale`; camera chrome (needs fx): `camReflect`, `camWarp`, `camFringe`, `camBlur`, `camTint`, `camSaturation`, `camContrast`, `camGain`, `camRamp` [dark, mid, light], `camRampMix`, `specBoost`; mask: `mask` ('patches'/'melt'/url on the face template), `maskMode` ('cutout'/'twoTone'), `maskEdge`, `maskNoise`, `colorB`, `roughnessB`, `camReflectB`; extras: `rimIridescence`, `edgeFade`, `droplets`, `dropletSize`, `drips`, `dripSpeed` | any option (uniform-only changes apply live; others rebuild the material); also `setPreset(name, overrides)` |
 | `createArtworkAlive({target, model, scale, offset, entrance, entranceSeconds, clipToFrame, env, gestures, keepOnLost, onFound, onLost})` | `entrance` is `emerge`, `rise` or `none`; a placeholder bust is used when there's no model | none; exposes `anchor` and `content` |
 | `createMirrorRipple({fx, mp, follow, axis, reflectSide, fingers, touchDistance, emitEvery, freq, speed, decay, amount, squash, shade, realSide, tint, tintAmount, seam, smoothing, sound, tapToRipple})` | `follow` (default) puts the surface at the fingertip; `reflectSide` is `left`, `right`, `top` or `bottom` | all look options, plus `follow`, `emitEvery`, `smoothing`; also `addRipple(x, y, strength)` |
-| `createLiquidSmear({fx, mp, resolution, advect, gain, recovery, swirl, threshold, tint, gloss, palette})` | pass `mp` with `selfie` segmentation, or `null` to melt the whole frame | `advect`, `gain`, `recovery`, `swirl`, `threshold`, `tint`, `gloss`, `palette` |
-| `createSkinTexture({fx, mp, includeFace, pattern, scale, flowSpeed, shade, iridescence, glow, glowAmount, ring, palette})` | needs `mp` with `multiclass` segmentation; `ring` also needs `hands: true` | `scale`, `flowSpeed`, `shade`, `iridescence`, `glowAmount`, `includeFace`, `glow` |
+| `createLiquidSmear({fx, mp, resolution, meltResolution, echo, echoLength, echoSpread, halo, advect, gain, recovery, swirl, threshold, gloss, edgeTint, palette})` | `mp` with `selfie` segmentation drives the blue echo; `null` uses motion only; `echoLength` and `recovery` are per 1/30 s | all options |
+| `createSkinTexture({fx, mp, includeFace, style, pattern, scale, flowSpeed, contrast, midpoint, bandEdge, seams, holo, shade, iridescence, glow, glowAmount, ring, palette})` | needs `mp` with `multiclass` segmentation; `style` is `chrome` (posterised metal, default) or `marble`; `ring` (`true` or `{radius, color, width}`) floats between both palms and needs `hands: true` | `scale`, `flowSpeed`, `contrast`, `midpoint`, `bandEdge`, `seams`, `holo`, `shade`, `iridescence`, `glowAmount`, `includeFace`, `glow`, `style`, `palette` |
 
 ## Tools (npm scripts)
 - `npm run new-project -- <name> --effect <effect> [--brand] [--primary] [--accent] [--watermark]`

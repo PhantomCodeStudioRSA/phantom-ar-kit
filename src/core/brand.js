@@ -1,3 +1,5 @@
+import {Color, LinearSRGBColorSpace} from 'three'
+
 // Brand settings shared by every component. Override per client with setBrand({...}).
 // Effects read colours from here, so one call re-skins a whole experience.
 
@@ -48,3 +50,7 @@ export const hexToRgb = (hex) => {
   const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16)
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]
 }
+
+// THREE.Color holding the hex value as-is (no sRGB -> linear conversion). Use it for colours in
+// full-screen camera shaders, which work directly in the camera's sRGB values.
+export const rawColor = hex => new Color().setStyle(hex, LinearSRGBColorSpace)

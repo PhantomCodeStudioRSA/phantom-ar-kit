@@ -16,38 +16,89 @@ import {attachGestures} from '../../core/gestures.js'
 import {track} from '../../core/analytics.js'
 import {hideHint, showHint} from '../../core/ui.js'
 
-// Stand-in sculpture so the component works before the real model exists:
-// a dark glossy bust with a wrapped headpiece and gold crown band.
+// Stand-in sculpture modelled on the reference: a glossy black bust wearing a tall red gele
+// (headwrap) with a V-notched top, a tilted gold crown band, a gold finial and earrings.
+// Height ~1.3 units with the base at y = 0. Swap in the real .glb via `model`.
+const fabricTexture = () => {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')
+  g.fillStyle = '#9c2810'
+  g.fillRect(0, 0, 256, 256)
+  // Curved fold lines, like pleated fabric.
+  for (let i = 0; i < 40; i++) {
+    const x = Math.random() * 256
+    g.strokeStyle = `rgba(${Math.random() < 0.5 ? '60,10,0' : '255,140,90'},${0.15 + Math.random() * 0.25})`
+    g.lineWidth = 2 + Math.random() * 6
+    g.beginPath()
+    g.moveTo(x, 256)
+    g.bezierCurveTo(x + 40 - Math.random() * 80, 170, x + 60 - Math.random() * 120, 90, x + 30 - Math.random() * 60, 0)
+    g.stroke()
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
 export const placeholderBust = () => {
   const group = new THREE.Group()
-  const skin = new THREE.MeshPhysicalMaterial({color: '#2a1f1c', roughness: 0.25, metalness: 0.1, clearcoat: 1})
-  const cloth = new THREE.MeshStandardMaterial({color: '#c4471f', roughness: 0.6})
-  const gold = new THREE.MeshStandardMaterial({color: '#d6a531', metalness: 1, roughness: 0.25})
+  const skin = new THREE.MeshStandardMaterial({color: '#060607', roughness: 0.42, metalness: 0, envMapIntensity: 0.25})
+  const cloth = new THREE.MeshStandardMaterial({color: '#ffffff', map: fabricTexture(), roughness: 0.75, side: THREE.DoubleSide})
+  const gold = new THREE.MeshStandardMaterial({color: '#d9a62e', metalness: 1, roughness: 0.28})
 
-  // Top cap of a squashed sphere = chest and shoulders.
-  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), skin)
-  shoulders.scale.set(1, 0.45, 0.5)
-  group.add(shoulders)
+  // Chest and shoulders: the top of a wide, shallow ellipsoid, flat at the base.
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.5, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2), skin)
+  chest.scale.set(1.15, 0.5, 0.45)
+  group.add(chest)
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.22, 32), skin)
-  neck.position.y = 0.1
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.24, 40), skin)
+  neck.position.y = 0.28
   group.add(neck)
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 48, 32), skin)
-  head.scale.set(0.9, 1.15, 1)
-  head.position.y = 0.33
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 64, 48), skin)
+  head.scale.set(0.92, 1.18, 1.05)
+  head.position.y = 0.55
   group.add(head)
 
-  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.42, 6, 1, true), cloth)
-  wrap.position.set(0, 0.6, -0.04)
-  wrap.rotation.x = -0.15
-  wrap.material.side = THREE.DoubleSide
-  group.add(wrap)
+  // Gele: a flared, V-notched fan silhouette, extruded and bent back over the head.
+  const shape = new THREE.Shape()
+  shape.moveTo(-0.2, 0)
+  shape.lineTo(-0.3, 0.42)
+  shape.lineTo(-0.22, 0.66)
+  shape.lineTo(-0.02, 0.5)
+  shape.lineTo(0.0, 0.47)
+  shape.lineTo(0.08, 0.62)
+  shape.lineTo(0.27, 0.58)
+  shape.lineTo(0.3, 0.3)
+  shape.lineTo(0.2, 0)
+  shape.closePath()
+  const geleGeo = new THREE.ExtrudeGeometry(shape, {depth: 0.22, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.03, bevelSegments: 4, curveSegments: 8})
+  geleGeo.translate(0, 0, -0.11)
+  const gele = new THREE.Mesh(geleGeo, cloth)
+  gele.position.set(0, 0.62, -0.05)
+  gele.rotation.x = -0.18
+  group.add(gele)
 
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.025, 16, 64), gold)
-  band.position.set(0, 0.43, 0)
-  band.rotation.x = Math.PI / 2 - 0.25
+  // Gold crown band: a flattened torus wrapping the forehead, tilted like the reference.
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.024, 20, 96), gold)
+  band.scale.set(1, 1, 1.12)
+  band.position.set(0, 0.64, 0.01)
+  band.rotation.set(Math.PI / 2 - 0.55, 0, 0.1)
   group.add(band)
+  const band2 = band.clone()
+  band2.position.y = 0.68
+  band2.scale.multiplyScalar(1.02)
+  group.add(band2)
+
+  // Finial in the V of the gele, and an earring cluster.
+  const finial = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 16), gold)
+  finial.position.set(0.02, 1.15, 0.02)
+  group.add(finial)
+  for (let i = 0; i < 5; i++) {
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), gold)
+    bead.position.set(-0.18, 0.5 - i * 0.022, 0.02 + (i % 2) * 0.01)
+    group.add(bead)
+  }
 
   return group
 }
@@ -68,8 +119,8 @@ const easeOutBack = (t) => {
 export const createArtworkAlive = ({
   target,                 // image target name (from tools/make-target.mjs); null = any target
   model = null,           // .glb URL; null uses the placeholder bust
-  scale = 0.9,            // model height as a fraction of the print's height
-  offset = [0, -0.5, 0.04], // where the model's base sits on the print (x right, y up, z out), in
+  scale = 1.3,            // model height as a fraction of the print's height (can exceed the frame)
+  offset = [0, -0.32, 0.06], // where the model's base sits on the print (x right, y up, z out), in
                           // print heights from the centre; -0.5 = the bottom edge
   entrance = 'emerge',    // 'emerge' (out of the print), 'rise' (up from the bottom edge), 'none'
   entranceSeconds = 1.6,
@@ -181,8 +232,8 @@ export const createArtworkAlive = ({
       const {scene, renderer} = XR8.Threejs.xrScene()
       renderer.localClippingEnabled = true
       scene.add(anchor)
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x404040, 1.2))
-      const sun = new THREE.DirectionalLight(0xffffff, 1.5)
+      scene.add(new THREE.HemisphereLight(0xfff2e0, 0x302820, 0.7))
+      const sun = new THREE.DirectionalLight(0xffe6c8, 1.6)
       sun.position.set(1, 2, 2)
       scene.add(sun)
       scene.environment = await createEnvironment(renderer, env)

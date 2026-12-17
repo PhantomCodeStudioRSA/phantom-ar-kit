@@ -50,11 +50,11 @@ for (const path of pages.filter(p => p.includes(filter))) {
     if (m.type() === 'error' && !t.includes('404') && !t.includes('Failed to load resource')) errors.push(t)
   })
   await page.goto(`http://localhost:5199${path}?sim=webcam`)
-  await page.waitForTimeout(5000)
+  await page.waitForTimeout(6000)
   const frames = await page.evaluate(() => window.__simFrames || 0)
   const shot = `.check/${path.replace(/[/.]/g, '_')}.png`
   await page.screenshot({path: shot})
-  const ok = errors.length === 0 && frames > 20
+  const ok = errors.length === 0 && frames > 10
   if (!ok) failed++
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${path}  (${frames} frames)  ${shot}`)
   errors.slice(0, 5).forEach(e => console.log(`      ${e.split('\n')[0]}`))

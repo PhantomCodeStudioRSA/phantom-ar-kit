@@ -48,7 +48,7 @@ For each effect, write a short block:
 - **Performance**: whether it runs on mid-range phones, and what to lower on budget ones.
 - **Gap from the original**, if there is one. For example, segmentation edges in the browser are softer than Meta's native ones.
 
-Check whether the effect is a **preset of an existing component** before calling it a new one. The kit's existing components are face material (liquidChrome, chromePatches, mirrorMelt, wetGlaze), mirror ripple, liquid smear, skin texture and artwork alive. Group effects that share building blocks.
+Check whether the effect is a **preset of an existing component** before calling it a new one. The kit's existing components are face material (liquidChrome, veneno, mirrorMelt, wetGlaze), mirror ripple (a water mirror at the fingertip), liquid smear (a blue liquid echo plus melting), skin texture (posterised chrome hands plus a ring) and artwork alive. Group effects that share building blocks.
 
 Keep a **running tally** across messages: number, name, verdict and add-on.
 

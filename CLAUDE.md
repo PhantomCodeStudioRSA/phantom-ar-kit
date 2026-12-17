@@ -18,6 +18,8 @@ This is Phantom Code's WebAR component library: the open-source 8th Wall engine,
 - Before custom GL work, call `renderer.resetState()`, because 8th Wall shares the GL context. `createCameraFx` does this before frame callbacks.
 - Raw 8th Wall WebGLTextures are wrapped with `THREE.ExternalTexture` (`sourceTexture`).
 - vec3/vec4 uniform arrays must hold THREE.Color/Vector objects, not plain objects.
+- Colour spaces: full-screen camera shaders work in the camera's sRGB values, so give them colours with `rawColor(hex)` or `hexToRgb(hex)`, not `new THREE.Color(hex)` (which converts to linear and looks too dark). In three.js materials (face material), convert camera samples to linear (`pow(c, 2.2)`) before mixing them into lighting.
+- Face materials use 8th Wall's face layout. `public/templates/face-template.png` shows it, and `src/effects/face-material/masks.js` has measured feature positions (`FACE`). `startExperience` requests the face, eyes and mouth mesh parts.
 - Keep effects self-contained and tunable: expose the main numbers as options, mirror them in `set()`, and add them to the demo's `debugPanel`.
 - Never edit files under `node_modules/`, and keep `public/test-media/` (local footage) out of git.
 
@@ -26,7 +28,8 @@ This is Phantom Code's WebAR component library: the open-source 8th Wall engine,
 2. Export it from `src/index.js`.
 3. Add `demos/<name>.html` and `.js` with a `debugPanel`, plus a card in the root `index.html`.
 4. Add a template to `tools/new-project.mjs`.
-5. Run `npm run check -- <name>` and look at `.check/*.png`. Then test on a phone, because the simulator fakes tracking.
+5. Run `npm run check -- <name>` and look at `.check/*.png`.
+6. Match against the reference. Put clean test footage in `public/test-media/` (it's gitignored), open `demos/<name>.html?sim=/test-media/<clip>.mp4` headlessly, and compare screenshots side by side with the reference frames. Under `npm run dev`, the simulator runs real MediaPipe face, hand and selfie tracking (legacy solutions packages in devDependencies), and the face drives 8th Wall's exact mesh (`tools/sim/face-mesh-8thwall.json`). Test on a phone before shipping.
 
 ## 8th Wall facts that matter here
 - Open-source engine: Face Effects, Image Targets and Sky Effects, but **no SLAM and no hand tracking**. Image targets still use the chunk name `slam`.

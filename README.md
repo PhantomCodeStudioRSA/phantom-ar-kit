@@ -4,11 +4,11 @@ Phantom Code's WebAR component library. It's built on the **open-source 8th Wall
 
 | Component | Reference | 8th Wall feature | Add-on |
 |---|---|---|---|
-| `createFaceMaterial` | Liquid chrome face, VENENO chrome patches, mirror melt, wet glaze | Face Effects | none |
+| `createFaceMaterial` | Liquid chrome face, VENENO copper-and-lavender chrome, mirror melt, wet glaze | Face Effects | none |
 | `createArtworkAlive` | vonmash x xopherwallace framed bust | Image Targets | none |
 | `createMirrorRipple` | "Have you touched virtuality yet": a water mirror that follows the fingertip | Camera pipeline | MediaPipe hands |
-| `createLiquidSmear` | Xbox liquid melt | Camera pipeline | MediaPipe selfie segmentation (optional) |
-| `createSkinTexture` | Painted chrome hands | Camera pipeline | MediaPipe multiclass segmentation |
+| `createLiquidSmear` | Xbox liquid melt: blue liquid echo behind the person, melting movement | Camera pipeline | MediaPipe selfie segmentation (recommended) |
+| `createSkinTexture` | Posterised chrome hands with a ring between them | Camera pipeline | MediaPipe multiclass segmentation + hands |
 
 Shared foundation: `startExperience` (engine boot), branded loader and errors, capture and share (tap for a photo, hold for a video, watermarked), analytics (GA4 and/or your own endpoint), gestures, reflection environments, `createCameraFx` (camera shaders and feedback buffers) and `createMediaPipe`.
 
@@ -23,7 +23,7 @@ Phones only open the camera over HTTPS. Expose the dev server with a tunnel, for
 
 - `/` lists every demo.
 - `?debug` on a demo opens tuning sliders. **Copy settings** puts the values on your clipboard, ready to paste into a project.
-- `?sim=webcam` or `?sim=/test-media/clip.mp4` previews on a desktop with a simulated engine. It's useful for shaders and layout, but tracking is fake, so always test tracking on a phone.
+- `?sim=webcam` or `?sim=/test-media/clip.mp4` previews on a desktop with a simulated engine. Under `npm run dev`, it runs real MediaPipe face, hand and person tracking from the dev dependencies (offline). The face drives 8th Wall's exact face mesh, so masks land where they will on a phone. It's still a preview, so test on a phone before shipping.
 
 ## A client project in one command
 
@@ -52,11 +52,13 @@ startExperience({
 ### Face Material (`mode: 'face'`)
 ```js
 const fx = createCameraFx()                       // optional: chrome reflects the live camera
-const face = createFaceMaterial({preset: 'chromePatches', fx, mask: '/masks/client.png'})
+const face = createFaceMaterial({preset: 'veneno', fx, mask: '/masks/client.png'})
 face.setPreset('wetGlaze')                        // switch live
-face.set({roughness: 0.1, camReflect: 0.5})       // tweak live
+face.set({camReflect: 0.8, colorB: '#b8ffe0'})    // tweak live
 ```
-The presets are `liquidChrome`, `chromePatches`, `mirrorMelt` and `wetGlaze`. For custom shapes, paint the mask on 8th Wall's face texture template (white = material, black = skin). The `env` option sets the reflections: `'studio'`, `'brand'` (built from the brand palette) or an equirectangular `.jpg`/`.hdr` URL.
+The presets are `liquidChrome`, `veneno`, `mirrorMelt` and `wetGlaze`, each tuned side by side against its reference (`chromePatches` still works as an alias for `veneno`). The camera-chrome looks (liquid chrome, the copper in VENENO, the mirror melt) come from the live camera bent by the face's surface, so they need `fx`. The main settings are `camReflect`, `camWarp`, `camRamp` (a dark/mid/light gradient map, such as copper), `camFringe`, `normalWobble`, `rimIridescence` and `edgeFade`. Masks can either cut the material out (`maskMode: 'cutout'`) or switch to a second chrome colour (`'twoTone'` with `colorB`).
+
+To make custom shapes, paint on `public/templates/face-template.png` (white = effect). It's 8th Wall's exact face layout: a selfie view with the forehead at the top. The `env` option sets the reflections: `'studio'`, `'brand'`, `'sky'`, four colours `[bottom, mid, panel, top]`, or an equirectangular `.jpg`/`.hdr` URL. By default the face mesh includes the eyes and mouth, so materials cover the whole face.
 
 ### Artwork Comes Alive (`mode: 'image'`)
 ```bash
@@ -83,15 +85,15 @@ const fx = createCameraFx()
 const mp = createMediaPipe({segmentation: 'selfie', fps: 20})   // or null to melt the whole frame
 const smear = createLiquidSmear({fx, mp, palette: ['#0a2a8f', '#1f6bff', '#3fd2ff', '#e8f6ff']})
 ```
-The main settings are `gain` (how easily it melts), `recovery` (how fast it settles back), `advect` (how far pixels drag) and `tint` (how much palette colour bleeds in at the edges). If the image looks noisy when nothing is moving, raise `threshold`.
+Where the person was a moment ago, a glossy blue liquid "echo" lingers behind them (`echo`, `echoLength`, `echoSpread`, `halo`, `gloss`). Moving parts of the person melt and drag (`gain`, `advect`, `recovery`). Trail timings are per 1/30 s, so they last the same at any frame rate. If the image looks noisy when nothing is moving, raise `threshold`.
 
 ### Skin Texture (`mode: 'camera'`)
 ```js
 const fx = createCameraFx()
 const mp = createMediaPipe({segmentation: 'multiclass', hands: true})
-const skin = createSkinTexture({fx, mp, ring: true, includeFace: false, pattern: null})
+const skin = createSkinTexture({fx, mp, ring: true, includeFace: false})
 ```
-By default the skin gets a procedural liquid-marble chrome. To use your own look, pass `pattern: '/textures/x.jpg'`. The real lighting still shows through, controlled by `shade`.
+The default `style: 'chrome'` turns the hand's own shading into smooth bands of dark, grey and white metal, with dark seams and holographic patches (`contrast`, `midpoint`, `seams`, `holo`, `palette`). The ring floats between both palms. `style: 'marble'` gives a flowing procedural marble instead, and `pattern: '/textures/x.jpg'` uses your own texture.
 
 ## Building your own effects
 
