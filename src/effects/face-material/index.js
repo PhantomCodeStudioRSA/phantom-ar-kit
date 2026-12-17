@@ -21,6 +21,7 @@ import {PRESETS} from './presets.js'
 import {loadMask} from './masks.js'
 import {NOISE, CAMERA_HEADER} from '../../shaders/common.js'
 import {createFallingDrops, DRIP_POINTS} from './falling-drops.js'
+import {createRainSim} from './rain-sim.js'
 import {createEnvironment} from '../../core/environment.js'
 
 const vec3 = hex => new THREE.Color(hex)
@@ -369,7 +370,13 @@ const edgeAttribute = (count, idx, rings = 3) => {
   return dist.map(d => Math.min(1, d / rings))
 }
 
-const buildGeometry = ({pointsPerDetection, indices, uvs}) => {
+// Eye outlines in the face mesh (MediaPipe topology). Triangles that only join points of one
+// eye outline are the eye fill; leaving them out opens the eye holes.
+const EYE_L = new Set([33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246])
+const EYE_R = new Set([263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466])
+const isEyeFill = (a, b, c) => (EYE_L.has(a) && EYE_L.has(b) && EYE_L.has(c)) || (EYE_R.has(a) && EYE_R.has(b) && EYE_R.has(c))
+
+const buildGeometry = ({pointsPerDetection, indices, uvs}, {eyeHoles = true} = {}) => {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pointsPerDetection * 3), 3))
   geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pointsPerDetection * 3), 3))
@@ -380,7 +387,10 @@ const buildGeometry = ({pointsPerDetection, indices, uvs}) => {
   })
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   const idx = []
-  indices.forEach(t => idx.push(t.a, t.b, t.c))
+  indices.forEach((t) => {
+    if (eyeHoles && isEyeFill(t.a, t.b, t.c)) return
+    idx.push(t.a, t.b, t.c)
+  })
   geometry.setIndex(idx)
   geometry.setAttribute('aEdge', new THREE.BufferAttribute(edgeAttribute(pointsPerDetection, idx), 1))
   return geometry
@@ -411,6 +421,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
   let renderer = null
   let scene = null
   let material = null
+  let rain = null
   let geometry = null
   const faces = new Map()
   const envCache = {}
@@ -477,8 +488,14 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     uniforms.uMask.value = mask
     uniforms.uHasMask.value = mask ? 1 : 0
 
-    if (material) material.dispose()
-    material = buildMaterial(opts, uniforms, fx)
+    if (material && (!rain || material !== rain.material)) material.dispose()
+    if (opts.rainSim && fx) {
+      // Rain: the face only shows the water on it (see rain-sim.js).
+      rain = rain || createRainSim({scene, fx})
+      material = rain.material
+    } else {
+      material = buildMaterial(opts, uniforms, fx)
+    }
     const envKey = opts.env
     if (!envCache[envKey]) envCache[envKey] = createEnvironment(renderer, envKey)
     material.envMap = await envCache[envKey]
@@ -673,10 +690,22 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
       uniforms.uDripOffset.value += dt * (opts.dripSpeed || 0)
       updateLayers(dt)
       updateFalling(dt)
+      if (rain) {
+        faces.forEach((f) => { if (f.occluder) f.occluder.visible = !!opts.rainSim })
+        if (opts.rainSim) {
+          const entry = [...faces.values()].find(f => f.anchor.visible)
+          rain.update(dt, entry, uniforms.uFaceSize.value, {
+            rate: opts.rainRate ?? 45, dropSize: opts.rainDropSize ?? 0.012, fallSpeed: opts.rainFallSpeed ?? 7,
+            beadSize: opts.beadSize ?? 0.009, runChance: opts.runChance ?? 0.45, runSpeed: opts.runSpeed ?? 0.12,
+            maxBeads: opts.maxBeads ?? 400, maxRunners: opts.maxRunners ?? 30, startBeads: opts.startBeads ?? 120,
+            dry: opts.dry ?? 0.15, refract: opts.dropRefract ?? 0.03, gloss: opts.gloss ?? 1,
+          })
+        }
+      }
     },
     listeners: [
-      {event: 'facecontroller.faceloading', process: ({detail}) => { geometry = buildGeometry(detail) }},
-      {event: 'facecontroller.facescanning', process: ({detail}) => { if (!geometry) geometry = buildGeometry(detail) }},
+      {event: 'facecontroller.faceloading', process: ({detail}) => { geometry = buildGeometry(detail, {eyeHoles: opts.eyeHoles !== false}) }},
+      {event: 'facecontroller.facescanning', process: ({detail}) => { if (!geometry) geometry = buildGeometry(detail, {eyeHoles: opts.eyeHoles !== false}) }},
       {event: 'facecontroller.facefound', process: show},
       {event: 'facecontroller.faceupdated', process: show},
       {event: 'facecontroller.facelost', process: hide},

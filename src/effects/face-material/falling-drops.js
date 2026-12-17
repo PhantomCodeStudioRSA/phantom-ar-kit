@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import {CAMERA_HEADER} from '../../shaders/common.js'
 
-const MAX = 80
+const MAX = 160
 
 // Where drops gather (MediaPipe / 8th Wall face mesh indices), with weights.
 // Chin and nose tip drip the most, the jaw line and lower lip less.
@@ -38,11 +38,11 @@ void main() {
   // A water drop is a tiny lens: the scene behind it shows magnified and upside down.
   vec3 col = uHasCamera > 0.5 ? sampleCamera(clamp(suv - n.xy * uRefract, 0.0, 1.0)).rgb : vec3(0.75, 0.8, 0.85);
   float facing = clamp(dot(n, vV), 0.0, 1.0);
-  col *= mix(0.45, 1.08, smoothstep(0.0, 0.6, facing));            // dark rim
+  col *= mix(0.75, 1.15, smoothstep(0.0, 0.6, facing));            // soft rim
   vec3 L = normalize(vec3(-0.4, 0.8, 0.6));
   float spec = pow(clamp(dot(reflect(-L, n), vV), 0.0, 1.0), 60.0);
-  col += spec * 1.2 + pow(1.0 - facing, 3.0) * 0.15;               // highlight and edge glint
-  gl_FragColor = vec4(col, smoothstep(0.0, 0.15, facing) * 0.95 + 0.05);
+  col += spec * 1.2 + pow(1.0 - facing, 2.0) * 0.35;               // highlight and edge glint
+  gl_FragColor = vec4(col, smoothstep(0.0, 0.15, facing) * 0.8 + 0.1);
 }
 `
 
@@ -71,32 +71,32 @@ export const createFallingDrops = ({scene, fx = null}) => {
 
   return {
     // pos: world position, size: radius in world units, down: unit gravity direction (world)
-    spawn: (pos, size) => {
+    // hang: seconds the drop swells in place before it falls; v: starting velocity
+    spawn: (pos, size, {hang = 0.25 + Math.random() * 0.35, v = null, life = 1.6} = {}) => {
       if (drops.length >= MAX) drops.shift()
-      drops.push({p: pos.clone(), v: new THREE.Vector3(), age: 0, size, hang: 0.25 + Math.random() * 0.35})
+      const d = {p: pos.clone(), v: v ? v.clone() : new THREE.Vector3(), age: 0, size, hang, life}
+      drops.push(d)
+      return d
     },
-    update: (dt, {gravity, down, refract}) => {
+    // collide(drop) returns true when the drop hit something and should disappear.
+    update: (dt, {gravity, down, refract, collide = null}) => {
       mat.uniforms.uRefract.value = refract
       let n = 0
       for (let i = drops.length - 1; i >= 0; i--) {
         const d = drops[i]
         d.age += dt
-        if (d.age > d.hang + 1.6) {
+        if (d.age > d.hang + d.life || (collide && d.age > d.hang && collide(d))) {
           drops.splice(i, 1)
           continue
         }
-        let grow = 1
-        if (d.age < d.hang) {
-          // Swelling on the skin before it lets go.
-          grow = 0.35 + 0.65 * (d.age / d.hang)
-        } else {
+        if (d.age >= d.hang) {
           d.v.addScaledVector(down, gravity * dt)
           d.p.addScaledVector(d.v, dt)
         }
       }
       drops.forEach((d) => {
         const speed = d.v.length()
-        const grow = d.age < d.hang ? 0.35 + 0.65 * (d.age / d.hang) : 1
+        const grow = d.hang > 0 && d.age < d.hang ? 0.35 + 0.65 * (d.age / d.hang) : 1
         const r = d.size * grow
         // Stretch along the fall: a teardrop streak when fast.
         const stretch = 1 + Math.min(2.5, speed / (d.size * 25))
@@ -106,6 +106,7 @@ export const createFallingDrops = ({scene, fx = null}) => {
         mesh.setMatrixAt(n++, m)
       })
       mesh.count = n
+      mesh.visible = n > 0
       mesh.instanceMatrix.needsUpdate = true
     },
     clear: () => {

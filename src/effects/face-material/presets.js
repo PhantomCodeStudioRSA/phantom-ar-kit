@@ -121,39 +121,26 @@ export const PRESETS = {
     edgeFade: 0.25,
   },
   rain: {
+    // Simulated rain (rain-sim.js): drops fall from above the head, the face is an invisible
+    // occluder, drops that land stay as beads or run down leaving wet trails, and drip off.
+    rainSim: true,
     env: 'studio',
     color: '#ffffff',
     metalness: 0,
     roughness: 0.05,
     opacity: 1,
-    warp: 0.002,
-    warpScale: 10,
-    warpSpeed: 0.4,
-    normalWobble: 0.15,
-    wobbleScale: 10,
-    camReflect: 1,          // the face shows through the water, refracted by each drop
-    camWarp: 0.006,
-    camBase: 1.0,
-    camFresnel: 0.1,
-    camSaturation: 1.12,    // wet skin: a little richer and darker
-    camContrast: 1.08,
-    camGain: 0.95,
-    camEnv: 1,
-    camEnvSpread: 0.8,
-    camEnvGain: 1.6,
-    sheen: 0.8,             // wet reflection of the feed
-    specBoost: 0.5,
-    rain: 0.7,              // 0..1 how many running drops
-    rainSpeed: 1,           // how fast they run down
-    rainSize: 0.2,
-    dropRefract: 0.045,     // lens strength of each drop
-    droplets: 0.55,         // small sticky beads
-    dropletSize: 0.22,
-    fallingDrops: 12,       // drops per second that gather at the chin, jaw and nose and fall off
-    fallingSize: 0.04,      // their size, as a fraction of face width
-    fallingGravity: 9,      // how fast they fall, in face widths per second squared
-    drips: false,
-    edgeFade: 0.7,
+    rainRate: 60,           // raindrops per second around the head
+    rainDropSize: 0.012,    // falling drop size, as a fraction of face width
+    rainFallSpeed: 7,       // face widths per second
+    beadSize: 0.009,        // beads on the skin, in face-template units (like the reference)
+    startBeads: 220,        // beads already on the face when it is found
+    maxBeads: 400,
+    runChance: 0.45,        // share of landing drops that run down instead of sticking
+    runSpeed: 0.12,         // how fast runners slide (template units per second)
+    maxRunners: 30,
+    dry: 0.15,              // how fast trails dry
+    dropRefract: 0.03,      // lens strength of the water
+    gloss: 1,               // highlights on the water
   },
 }
 
