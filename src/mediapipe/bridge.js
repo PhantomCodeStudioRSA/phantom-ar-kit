@@ -87,10 +87,14 @@ export const createMediaPipe = ({
 
   const load = () => {
     if (loading) return loading
-    if (window.XR8 && window.XR8.__sim) {
+    // Desktop testing: the simulator, or ?tracking=legacy on the real engine (npm run dev),
+    // uses MediaPipe's offline legacy models from devDependencies instead of downloading these.
+    const legacy = new URLSearchParams(location.search).get('tracking') === 'legacy'
+    if ((window.XR8 && window.XR8.__sim) || legacy) {
       loading = import('../../tools/sim/mediapipe-sim.js').then((m) => {
         sim = m.createMediaPipeSim({hands, segmentation})
         state.ready = true
+        setStatus('ready')
         onReady && onReady()
       })
       return loading

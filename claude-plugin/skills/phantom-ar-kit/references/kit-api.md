@@ -33,7 +33,9 @@ URL flags: `?sim=webcam` or `?sim=<video>` runs the desktop simulator.
 - Environment: `createEnvironment(renderer, 'studio' | 'brand' | url)`, which resolves to a PMREM texture.
 - UI: `showHint(text)`, `hideHint()`, `showLoader()` and `hideLoader()`.
 
-### createCameraFx({mirror = auto, flipY = false})
+### createCameraFx({mirror = auto, flipY = true})
+
+`flipY` defaults to true: the 8th Wall camera texture is stored top row first in face, camera and image modes alike.
 - `pipelineModule()`: add it after `XR8.Threejs`. Its `onUpdate` wraps the camera texture and runs the `onFrame` callbacks.
 - `material({fragmentShader, uniforms, defines, transparent})`: a full-screen ShaderMaterial. Its fragment can use `vUv`, `sampleCamera(uv)`, `screenToVideo(uv)`, `videoToTex(v)`, `uTime`, `uResolution`, `uMirror` and `uCrop`.
 - `createTarget(scale, {type})` and `createPingPong(scale, {type})`, which has `{read, write, swap()}`.
@@ -53,7 +55,7 @@ URL flags: `?sim=webcam` or `?sim=<video>` runs the desktop simulator.
 | `createFaceMaterial({preset, fx, ...})` | presets `liquidChrome`, `veneno` (alias `chromePatches`), `mirrorMelt`, `wetGlaze`; material: `env` ('studio'/'brand'/'sky'/4 colours/url), `envIntensity`, `color`, `metalness`, `roughness`, `clearcoat`, `iridescence`, `opacity`, `ior`, `blend` ('normal'/'additive'); motion: `warp`, `warpScale`, `warpSpeed`, `normalWobble`, `wobbleScale`; camera chrome (needs fx): `camReflect`, `camWarp`, `camFringe`, `camBlur`, `camTint`, `camSaturation`, `camContrast`, `camGain`, `camRamp` [dark, mid, light], `camRampMix`, `specBoost`; mask: `mask` ('patches'/'melt'/url on the face template), `maskMode` ('cutout'/'twoTone'), `maskEdge`, `maskNoise`, `colorB`, `roughnessB`, `camReflectB`; extras: `rimIridescence`, `edgeFade`, `droplets`, `dropletSize`, `drips`, `dripSpeed` | any option (uniform-only changes apply live; others rebuild the material); also `setPreset(name, overrides)` |
 | `createArtworkAlive({target, model, scale, offset, entrance, entranceSeconds, clipToFrame, env, gestures, keepOnLost, onFound, onLost})` | `entrance` is `emerge`, `rise` or `none`; a placeholder bust is used when there's no model | none; exposes `anchor` and `content` |
 | `createMirrorRipple({fx, mp, follow, axis, reflectSide, fingers, touchDistance, emitEvery, freq, speed, decay, amount, squash, shade, realSide, tint, tintAmount, seam, smoothing, sound, tapToRipple})` | `follow` (default) puts the surface at the fingertip; `reflectSide` is `left`, `right`, `top` or `bottom` | all look options, plus `follow`, `emitEvery`, `smoothing`; also `addRipple(x, y, strength)` |
-| `createLiquidSmear({fx, mp, resolution, meltResolution, echo, echoLength, echoSpread, halo, advect, gain, recovery, swirl, threshold, gloss, edgeTint, palette})` | `mp` with `selfie` segmentation drives the blue echo; `null` uses motion only; `echoLength` and `recovery` are per 1/30 s | all options |
+| `createLiquidSmear({fx, mp, resolution, historyResolution, every, delay, strips, stripMix, warp, drift, echo, echoLength, echoSpread, halo, gloss, edgeTint, palette})` | Time smear: the person is drawn from a ring of the last 8 stored frames, so moving drags features like liquid while the face stays recognisable. `mp` with `selfie` segmentation limits it to the person and drives the blue echo; `null` uses motion. `echoLength` is per 1/30 s | all options |
 | `createSkinTexture({fx, mp, includeFace, style, pattern, scale, flowSpeed, contrast, midpoint, bandEdge, seams, holo, shade, iridescence, glow, glowAmount, ring, palette})` | needs `mp` with `multiclass` segmentation; `style` is `chrome` (posterised metal, default) or `marble`; `ring` (`true` or `{radius, color, width}`) floats between both palms and needs `hands: true` | `scale`, `flowSpeed`, `contrast`, `midpoint`, `bandEdge`, `seams`, `holo`, `shade`, `iridescence`, `glowAmount`, `includeFace`, `glow`, `style`, `palette` |
 
 ## Tools (npm scripts)

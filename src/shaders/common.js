@@ -16,7 +16,7 @@ export const CAMERA_HEADER = /* glsl */`
 uniform sampler2D tCamera;
 uniform vec4 uCrop;      // xy = offset, zw = scale, in video uv
 uniform float uMirror;   // 1.0 = mirror horizontally (selfie view)
-uniform float uFlipY;    // 1.0 if the camera texture is stored top-row-first
+uniform float uFlipY;    // 1.0 when the camera texture is stored top row first (8th Wall)
 uniform vec2 uResolution;
 uniform float uTime;
 

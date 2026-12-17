@@ -107,7 +107,8 @@ Any 8th Wall camera pipeline module works alongside these components. The kit ad
 
 ## Calibration flags (check on first phone test)
 
-- `createCameraFx({flipY: true})`: use this if a camera effect shows the feed upside down on a device.
+- `createCameraFx({flipY})`: defaults to true, because 8th Wall stores its camera texture top row first in every mode. Pass `false` only if a custom engine build shows the feed upside down.
+- `?tracking=legacy` on a demo URL runs the offline MediaPipe solutions (from devDependencies) instead of tasks-vision, which is handy for testing hands and segmentation on the real engine without network access.
 - `createCameraFx({mirror: true/false})`: overrides the automatic selfie mirroring.
 - Face masks follow 8th Wall's face template. If patches land in the wrong place, check the mask orientation against the template.
 

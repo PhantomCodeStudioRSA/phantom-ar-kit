@@ -78,6 +78,8 @@ void main() {
   vec2 src = uv;
   if (onMirror > 0.5) {
     float mirrored = 2.0 * uAxis - coord;
+    // Past the screen edge, reflect again instead of stretching the edge pixels.
+    mirrored = mirrored > 1.0 ? 2.0 - mirrored : mirrored < 0.0 ? -mirrored : mirrored;
     if (uVertical > 0.5) src.x = mirrored; else src.y = mirrored;
   }
   float strength = mix(uRealSide, 1.0, onMirror);

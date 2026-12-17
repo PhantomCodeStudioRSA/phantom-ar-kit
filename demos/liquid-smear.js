@@ -8,8 +8,8 @@ const usePersonMask = !params.has('whole')
 const fx = createCameraFx()
 const mp = usePersonMask ? createMediaPipe({segmentation: 'selfie', fps: 24}) : null
 const settings = {
-  echo: 0.95, echoLength: 0.975, echoSpread: 3, halo: 0.8, advect: 1.8, gain: 1.2, recovery: 0.07,
-  swirl: 0.004, threshold: 0.018, gloss: 0.9, edgeTint: 0.5,
+  delay: 0.85, strips: 28, stripMix: 0, warp: 0.03, drift: 0.15, every: 2,
+  echo: 0.95, echoLength: 0.975, echoSpread: 3, halo: 0.8, gloss: 0.9, edgeTint: 0.5,
 }
 const smear = createLiquidSmear({fx, mp, ...settings})
 
@@ -21,15 +21,16 @@ startExperience({
   hint: 'Move to melt',
   onReady: () => {
     debugPanel('Liquid smear', settings, {
+      delay: [0, 1, 0.01],
+      strips: [2, 80, 1],
+      stripMix: [0, 1, 0.01],
+      warp: [0, 0.1, 0.001],
+      drift: [0, 1, 0.01],
+      every: [1, 6, 1],
       echo: [0, 1, 0.01],
       echoLength: [0.5, 0.995, 0.001],
       echoSpread: [0, 6, 0.05],
       halo: [0, 2, 0.01],
-      advect: [0, 6, 0.01],
-      gain: [0, 8, 0.01],
-      recovery: [0.005, 0.2, 0.001],
-      swirl: [0, 0.02, 0.0001],
-      threshold: [0.001, 0.06, 0.001],
       gloss: [0, 2, 0.01],
       edgeTint: [0, 1, 0.01],
     }, changes => smear.set(changes))

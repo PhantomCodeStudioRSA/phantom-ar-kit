@@ -38,3 +38,4 @@
 
 ## Where to look in the source
 In `github.com/8thwall/8thwall`: `reality/app/xr/js/src/` has `face-controller.ts`, `tracking-controller.ts` (image targets), `threejs-renderer.ts`, `gl-renderer.ts`, `media-recorder.ts`, `types/callbacks.ts` and `types/pipeline.ts`. `packages/xrextras` has the helpers.
+- The camera texture passed to onUpdate (`cameraTexture`) is stored top row first in every mode, so a full-screen shader must flip v when sampling it. `createCameraFx` does this by default (`flipY: true`).

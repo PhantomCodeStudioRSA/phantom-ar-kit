@@ -16,6 +16,7 @@ This is Phantom Code's WebAR component library: the open-source 8th Wall engine,
 - Coordinate spaces: **screen uv** has its origin at the bottom left (shader `vUv`). **Video uv** has its origin at the top left (MediaPipe output, mask textures). Convert with `fx.videoToScreen`, `fx.screenToVideo` or `screenToVideo()` in GLSL. Never hand-roll the crop or mirror maths.
 - Colours come from `getBrand()` (`palette`, `colors.accent`, ...), so one `setBrand()` call re-skins an experience.
 - Before custom GL work, call `renderer.resetState()`, because 8th Wall shares the GL context. `createCameraFx` does this before frame callbacks.
+- The 8th Wall camera texture is stored top row first in every mode; `createCameraFx` flips it by default (`flipY: true`), and the simulator uploads its frames the same way. Add `?tracking=legacy` to use the offline MediaPipe solutions on the real engine.
 - Raw 8th Wall WebGLTextures are wrapped with `THREE.ExternalTexture` (`sourceTexture`).
 - vec3/vec4 uniform arrays must hold THREE.Color/Vector objects, not plain objects.
 - Colour spaces: full-screen camera shaders work in the camera's sRGB values, so give them colours with `rawColor(hex)` or `hexToRgb(hex)`, not `new THREE.Color(hex)` (which converts to linear and looks too dark). In three.js materials (face material), convert camera samples to linear (`pow(c, 2.2)`) before mixing them into lighting.

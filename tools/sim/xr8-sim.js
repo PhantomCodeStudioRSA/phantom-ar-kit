@@ -199,9 +199,9 @@ export const installXr8Sim = async ({source = 'webcam'} = {}) => {
     const upload = () => {
       renderer.resetState()
       gl.bindTexture(gl.TEXTURE_2D, glTex)
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video)
+      // Top row first, the same orientation as 8th Wall's camera texture.
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
@@ -218,7 +218,7 @@ export const installXr8Sim = async ({source = 'webcam'} = {}) => {
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `uniform sampler2D t; uniform vec4 crop; uniform float mirror; varying vec2 vUv;
         void main(){ vec2 p = vec2(mix(vUv.x, 1.0 - vUv.x, mirror), 1.0 - vUv.y);
-          vec2 v = crop.xy + p * crop.zw; gl_FragColor = texture2D(t, vec2(v.x, 1.0 - v.y)); }`,
+          vec2 v = crop.xy + p * crop.zw; gl_FragColor = texture2D(t, v); }`,
       depthTest: false,
       depthWrite: false,
     }))
