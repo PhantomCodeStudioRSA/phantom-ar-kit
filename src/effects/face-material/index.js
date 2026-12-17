@@ -400,6 +400,7 @@ const buildGeometry = ({pointsPerDetection, indices, uvs}, {eyeHoles = true} = {
 // camera-chrome looks (liquidChrome, veneno, mirrorMelt). Without it they fall back to env chrome.
 export const createFaceMaterial = ({fx = null, ...options} = {}) => {
   let opts = {...PRESETS[options.preset || 'liquidChrome'], ...options}
+  const optsRef = () => opts
 
   const uniforms = {
     uFaceTime: {value: 0},
@@ -428,8 +429,16 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
   const t0 = performance.now()
   let last = t0
 
-  const applyUniforms = () => {
-    const u = uniforms
+  // Per-layer looks: each delayed layer can have its own material (liquid chrome: a red
+  // chrome layer and a clear glass shell). Time and face size stay shared with the front.
+  const SHARED = ['uFaceTime', 'uFaceSize', 'uDripOffset', 'uMask', 'uHasMask']
+  let layerMats = []
+  const layerOpts = i => ({...opts, ...((opts.layerLooks || [])[i - 1] || {})})
+  const layerUniforms = () => Object.fromEntries(Object.entries(uniforms).map(([k, v]) =>
+    [k, SHARED.includes(k) ? v : {value: v.value && v.value.clone ? v.value.clone() : v.value}]))
+  const applyLayerUniforms = () => layerMats.forEach(({u}, k) => applyUniforms(u, layerOpts(k + 1)))
+
+  const applyUniforms = (u = uniforms, opts = optsRef()) => {
     u.uWarp.value = opts.warp || 0
     u.uWarpScale.value = opts.warpScale || 1
     u.uWarpSpeed.value = opts.warpSpeed || 0
@@ -500,11 +509,30 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     if (!envCache[envKey]) envCache[envKey] = createEnvironment(renderer, envKey)
     material.envMap = await envCache[envKey]
     material.envMapIntensity = opts.envIntensity ?? 1
+    // Layer materials.
+    layerMats.forEach(({m}) => m.dispose())
+    layerMats = []
+    const looks = opts.rainSim ? [] : (opts.layerLooks || [])
+    for (let i = 1; i < Math.round(opts.layers || 1); i++) {
+      if (!looks[i - 1]) {
+        layerMats.push({m: material, u: uniforms, shared: true})
+        continue
+      }
+      const lo = layerOpts(i)
+      const u = layerUniforms()
+      applyUniforms(u, lo)
+      const m = buildMaterial(lo, u, fx)
+      if (!envCache[lo.env]) envCache[lo.env] = createEnvironment(renderer, lo.env)
+      m.envMap = await envCache[lo.env]
+      m.envMapIntensity = lo.envIntensity ?? 1
+      layerMats.push({m, u})
+    }
     faces.forEach((entry) => {
       entry.mesh.material = material
-      entry.layers.forEach(L => { L.mesh.material = material })
+      entry.layers.forEach((L, k) => { L.mesh.material = layerMat(k + 1) })
     })
   }
+  const layerMat = i => (layerMats[i - 1] ? layerMats[i - 1].m : material)
 
   // Delayed layers (liquid chrome): extra copies of the face mesh that chase the real face
   // with exponential smoothing. Each layer eases towards the head's current pose and
@@ -525,7 +553,11 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
 
   const syncLayers = (entry) => {
     const want = Math.max(0, Math.round((opts.layers || 1) - 1))
-    while (entry.layers.length < want) entry.layers.push(makeLayer(-1 - entry.layers.length))
+    while (entry.layers.length < want) {
+      const L = makeLayer(-1 - entry.layers.length)
+      L.mesh.material = layerMat(entry.layers.length + 1)
+      entry.layers.push(L)
+    }
     while (entry.layers.length > want) {
       const L = entry.layers.pop()
       scene.remove(L.anchor)
@@ -573,11 +605,12 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
           return
         }
         // Frame-rate independent exponential smoothing: time constant grows with depth.
-        const tau = Math.max(1e-3, (opts.layerDelay ?? 0.09) * i)
+        const tau = Math.max(1e-3, ((opts.layerLooks || [])[idx] || {}).delay ?? (opts.layerDelay ?? 0.09) * i)
         follow(entry, L, 1 - Math.exp(-dt / tau))
         // Each layer sits a little further back and slightly larger, so its rim shows.
-        L.mesh.position.set(0, 0, -entry.forward * (opts.layerDepth ?? 0.04) * size * i)
-        L.mesh.scale.setScalar(1 + (opts.layerScale ?? 0.015) * i)
+        const look = (opts.layerLooks || [])[idx] || {}
+        L.mesh.position.set(0, 0, -entry.forward * (look.depth ?? (opts.layerDepth ?? 0.04) * i) * size)
+        L.mesh.scale.setScalar(look.scale ?? 1 + (opts.layerScale ?? 0.015) * i)
         L.anchor.visible = true
       })
     })
@@ -714,7 +747,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
 
   // Options that only change uniforms can update live without rebuilding the material.
   const REBUILD = ['preset', 'env', 'envIntensity', 'mask', 'maskSeed', 'blend', 'color', 'metalness', 'ior',
-    'roughness', 'clearcoat', 'clearcoatRoughness', 'iridescence', 'iridescenceIOR', 'iridescenceThickness', 'opacity']
+    'roughness', 'clearcoat', 'clearcoatRoughness', 'iridescence', 'iridescenceIOR', 'iridescenceThickness', 'opacity', 'layers', 'layerLooks']
 
   return {
     pipelineModule,
@@ -723,6 +756,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
       if (!renderer) return null
       if (Object.keys(changes).some(k => REBUILD.includes(k))) return applyOptions()
       applyUniforms()
+      applyLayerUniforms()
       return null
     },
     setPreset: (name, overrides = {}) => {

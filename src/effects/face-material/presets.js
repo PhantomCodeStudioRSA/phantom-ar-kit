@@ -45,6 +45,16 @@ export const PRESETS = {
     layerDepth: 0.04,       // how far back each layer sits, as a fraction of face width
     layerScale: 0.015,      // how much larger each layer is, so its rim shows
     autoExposure: 0.8,      // 0..1 centre the metal on the skin around it (same depth on any skin or light)
+    // The three meshes in y.mp4: the chrome face, a red chrome layer just behind it, and a
+    // big clear glass shell behind that. Each chases the head with exponential smoothing
+    // (delay = time constant in seconds), so the further back, the more it lags.
+    layerLooks: [
+      {delay: 0.1, scale: 1.06, depth: 0.03,
+        camRamp: ['#4a0614', '#e2263e', '#ff8a95'], camRampMix: 1, rimIridescence: 0.8},
+      {delay: 0.24, scale: 1.13, depth: 0.08, opacity: 0.4, metalness: 0, roughness: 0.03, iridescence: 1,
+        camRampMix: 0, camWarp: 0.25, camBlur: 0.01, definition: 0, bands: 0, autoExposure: 0,
+        camSaturation: 0.2, camContrast: 0.9, camGamma: 0.8, camGain: 1.7, rimIridescence: 1.6, specBoost: 1.5},
+    ],
   },
   veneno: {
     env: ['#221d48', '#8f87da', '#ffffff', '#f4f2ff'],   // lavender studio with dark contrast
