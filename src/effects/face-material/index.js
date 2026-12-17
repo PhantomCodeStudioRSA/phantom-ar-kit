@@ -80,7 +80,7 @@ const buildMaterial = (opts, uniforms, fx = null) => {
         float dropRim = 0.0;
         float dropSpec = 0.0;
         uniform vec3 uCamTint; uniform float uCamSat; uniform float uCamContrast; uniform float uCamGain;
-        uniform vec3 uRamp0; uniform vec3 uRamp1; uniform vec3 uRamp2; uniform float uRampMix;
+        uniform vec3 uRamp0; uniform vec3 uRamp1; uniform vec3 uRamp2; uniform float uRampMix; uniform float uAutoExposure;
         uniform float uSpecBoost; uniform float uRimIri; uniform float uEdgeFade;
         uniform float uDrips; uniform float uDripOffset; uniform float uDroplets; uniform float uDropletSize;
         varying vec2 vFaceUv;
@@ -271,6 +271,18 @@ const buildMaterial = (opts, uniforms, fx = null) => {
           float l = dot(camc, vec3(0.299, 0.587, 0.114));
           camc = mix(vec3(l), camc, uCamSat);
           camc = clamp((camc - 0.5) * uCamContrast + 0.5, 0.0, 1.0);
+          // Auto exposure: measure the skin around this point and centre the gradient map on
+          // it, so the metal has the same depth on light and dark skin and in any lighting.
+          if (uAutoExposure > 0.0) {
+            float mean = 0.0;
+            vec2 r = vec2(0.07, 0.07 * uResolution.x / uResolution.y);
+            for (int k = 0; k < 8; k++) {
+              float an = float(k) * 0.785398;
+              vec3 c8 = pow(max(sampleCamera(suv + bend + r * vec2(cos(an), sin(an))).rgb, 0.0), vec3(uCamGamma));
+              mean += dot(c8, vec3(0.299, 0.587, 0.114)) / 8.0;
+            }
+            l = mix(l, clamp(0.5 + (l - mean) * 1.2, 0.0, 1.0), uAutoExposure);
+          }
           // Optional 3-stop gradient map (dark / mid / light) for a uniform metal colour.
           float lg = clamp((l - 0.5) * uCamContrast + 0.5, 0.0, 1.0);
           // Liquid-metal contour bands give the chrome crisp, defined edges.
@@ -382,7 +394,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     uColorB: {value: new THREE.Color()}, uRoughnessB: {value: 0}, uCamReflectB: {value: 0},
     uCamReflect: {value: 0}, uCamWarp: {value: 0.1}, uCamFringe: {value: 0}, uCamBlur: {value: 0}, uCamGamma: {value: 1}, uDripGloss: {value: 0.35},
     uCamTint: {value: new THREE.Color(1, 1, 1)}, uCamSat: {value: 1}, uCamContrast: {value: 1}, uCamGain: {value: 1},
-    uRamp0: {value: new THREE.Color()}, uRamp1: {value: new THREE.Color()}, uRamp2: {value: new THREE.Color()}, uRampMix: {value: 0},
+    uRamp0: {value: new THREE.Color()}, uRamp1: {value: new THREE.Color()}, uRamp2: {value: new THREE.Color()}, uRampMix: {value: 0}, uAutoExposure: {value: 0},
     uSpecBoost: {value: 0.5},
     uCamEnv: {value: 0}, uCamEnvSpread: {value: 0.6}, uCamEnvGain: {value: 1}, uAdditive: {value: 0}, uCamEnvSat: {value: 1},
     uRain: {value: 0}, uRainSpeed: {value: 1}, uRainSize: {value: 0.14}, uDropRefract: {value: 0.02},
@@ -444,6 +456,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     u.uRamp1.value = srgb(ramp[1])
     u.uRamp2.value = srgb(ramp[2])
     u.uRampMix.value = opts.camRamp ? (opts.camRampMix ?? 1) : 0
+    u.uAutoExposure.value = opts.autoExposure || 0
     u.uRimIri.value = opts.rimIridescence || 0
     u.uEdgeFade.value = opts.edgeFade ?? 0.6
     u.uDrips.value = opts.drips ? 1 : 0

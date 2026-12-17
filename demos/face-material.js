@@ -25,6 +25,7 @@ const SLIDERS = {
   colorB: 'color',
   maskEdge: [0.002, 0.2, 0.001],
   maskNoise: [0, 0.3, 0.005],
+  autoExposure: [0, 1, 0.01],
   camEnv: [0, 1, 0.01],
   camEnvSpread: [0.1, 2, 0.01],
   camEnvGain: [0.2, 4, 0.01],

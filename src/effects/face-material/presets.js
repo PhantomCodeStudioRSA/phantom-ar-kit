@@ -25,15 +25,15 @@ export const PRESETS = {
     camReflect: 1,          // 0..1, how much of the live camera makes up the chrome (needs fx)
     camWarp: 0.09,          // how strongly the surface bends it (keep small: stays on the face)
     camFringe: 0.12,        // RGB split in the bent reflection
-    camBlur: 0.02,          // smooths skin detail into molten metal
-    definition: 0.45,        // crispness: brings back edges and sharp highlights
-    bands: 0.55,            // liquid-metal contour bands
+    camBlur: 0.03,          // smooths skin detail into molten metal
+    definition: 0.2,        // crispness: brings back edges and sharp highlights
+    bands: 0.3,            // liquid-metal contour bands
     camTint: '#ffffff',
     camRamp: ['#7a2030', '#f49478', '#fff4ec'],  // gradient map: dark / mid / light
     camRampMix: 0.95,       // 0 = real colours, 1 = pure copper ramp
     camGamma: 0.7,          // lifts darker skin so the copper stays bright
     camSaturation: 1.3,
-    camContrast: 1.5,
+    camContrast: 1.3,
     camGain: 1.0,
     specBoost: 1.0,         // highlights from bright parts of the camera feed
     camEnv: 1,              // reflections come from the camera feed
@@ -44,6 +44,7 @@ export const PRESETS = {
     layerDelay: 0.09,       // seconds each layer lags the one in front (2nd: 0.09 s, 3rd: 0.18 s)
     layerDepth: 0.04,       // how far back each layer sits, as a fraction of face width
     layerScale: 0.015,      // how much larger each layer is, so its rim shows
+    autoExposure: 0.8,      // 0..1 centre the metal on the skin around it (same depth on any skin or light)
   },
   veneno: {
     env: ['#221d48', '#8f87da', '#ffffff', '#f4f2ff'],   // lavender studio with dark contrast
