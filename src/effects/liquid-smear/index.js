@@ -90,7 +90,32 @@ void main() {
 }
 `
 
-// Pass 5: display. Time-smeared person over the blue liquid echo.
+// Pass 5: melt amount. Recent movement inside the person, carried along the motion and
+// fading slowly, so moving parts stay liquid for a moment after you stop.
+const MELT = /* glsl */`
+uniform sampler2D tMelt;
+uniform sampler2D tFlow;
+uniform sampler2D tPerson;
+uniform vec2 uFlowTexel;
+uniform float uKeep;
+uniform float uGain;
+void main() {
+  vec2 f = texture2D(tFlow, vUv).xy;
+  // Spread a little each frame so the melt is one smooth pool, not speckles.
+  vec2 uv = vUv - f;
+  vec2 o = uFlowTexel * 1.5;
+  float m = (texture2D(tMelt, uv).r * 2.0 + texture2D(tMelt, uv + vec2(o.x, 0.0)).r + texture2D(tMelt, uv - vec2(o.x, 0.0)).r
+          + texture2D(tMelt, uv + vec2(0.0, o.y)).r + texture2D(tMelt, uv - vec2(0.0, o.y)).r) / 6.0 * uKeep;
+  // Average the movement over a neighbourhood: optical flow is noisy pixel to pixel.
+  float mv = 0.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++)
+    mv += length(texture2D(tFlow, vUv + vec2(float(i), float(j)) * o * 1.5).xy / uFlowTexel);
+  m = max(m, smoothstep(0.5, 2.5, mv / 9.0) * uGain);
+  gl_FragColor = vec4(clamp(m, 0.0, 1.0) * texture2D(tPerson, vUv).r, 0.0, 0.0, 1.0);
+}
+`
+
+// Pass 6: display. Time-smeared person over the blue liquid echo.
 const samplers = Array.from({length: HISTORY}, (_, i) => `uniform sampler2D tH${i};`).join('\n')
 const pick = Array.from({length: HISTORY}, (_, i) =>
   `  w = max(0.0, 1.0 - abs(uAge[${i}] - age)); col += texture2D(tH${i}, uv).rgb * w; sw += w;`).join('\n')
@@ -99,7 +124,9 @@ ${samplers}
 uniform float uAge[${HISTORY}];   // how many stored frames old each history slot is
 uniform sampler2D tEcho;
 uniform sampler2D tPerson;
+uniform sampler2D tMelt;
 uniform vec2 uTexel;
+uniform float uMeltWarp;     // how far melting parts get pulled around
 uniform float uDelay;        // 0..1 how far back in time the smear reaches
 uniform float uStrips;       // number of vertical strips
 uniform float uStripMix;     // 0 = smooth waves, 1 = hard strips
@@ -131,37 +158,57 @@ void main() {
     max(texture2D(tPerson, vUv + vec2(dd.x, 0.0)).r, texture2D(tPerson, vUv - vec2(dd.x, 0.0)).r),
     max(texture2D(tPerson, vUv + vec2(0.0, dd.y)).r, texture2D(tPerson, vUv - vec2(0.0, dd.y)).r)));
 
-  // Delay map: slow-moving waves, optionally quantised into vertical strips.
+  // Melt: moving parts of the person swirl like thick liquid (a smooth curl field scaled by
+  // recent movement), drawn from the current frame so the face keeps its own pixels.
+  vec2 mo = uTexel * 6.0;
+  float melt = (texture2D(tMelt, vUv).r * 2.0 + texture2D(tMelt, vUv + vec2(mo.x, mo.y)).r + texture2D(tMelt, vUv + vec2(-mo.x, mo.y)).r
+             + texture2D(tMelt, vUv + vec2(mo.x, -mo.y)).r + texture2D(tMelt, vUv - mo).r) / 6.0;
+  melt = smoothstep(0.05, 0.6, melt);
   float t = uTime * uDrift;
+  vec2 curl = vec2(snoise(vec3(vUv * vec2(2.5, 3.5), t + 3.1)), snoise(vec3(vUv * vec2(2.5, 3.5) + 5.7, t)))
+            + 0.5 * vec2(snoise(vec3(vUv * 7.0, t * 1.7)), snoise(vec3(vUv * 7.0 + 2.3, t * 1.7)));
+  vec2 pull = curl * uMeltWarp * melt * personWide;
+
+  // A touch of time smear on top: strips from a moment ago, only where it is melting.
   float xs = mix(vUv.x, (floor(vUv.x * uStrips) + 0.5) / uStrips, uStripMix);
   float n = snoise(vec2(xs * 2.2, vUv.y * 1.3 + t)) * 0.65 + snoise(vec2(xs * 5.0 - t, vUv.y * 2.5)) * 0.35;
-  float delay = clamp(0.5 + 0.7 * n, 0.0, 1.0) * uDelay * personWide;
-  // Curl the lookup a little so the seams between moments flow like liquid, not hard cuts.
-  vec2 curl = vec2(snoise(vec3(vUv * 4.0, t + 3.1)), snoise(vec3(vUv * 4.0 + 5.7, t))) * uWarp * delay;
-  vec3 smeared = history(vUv + curl, delay * ${(HISTORY - 1).toFixed(1)});
-  float moved = clamp(length(smeared - cam) * 3.0, 0.0, 1.0);
+  float delay = clamp(0.5 + 0.7 * n, 0.0, 1.0) * uDelay * melt * personWide;
+  vec3 smeared = delay > 0.02
+    ? history(vUv + pull + curl * uWarp * delay, delay * ${(HISTORY - 1).toFixed(1)})
+    : sampleCamera(vUv + pull).rgb;
+  // Liquid shading on the melt: dark creases and glossy highlights where the pull changes fast.
+  vec2 g = vec2(snoise(vec3((vUv + vec2(0.004, 0.0)) * vec2(2.5, 3.5), t + 3.1)) - curl.x,
+                snoise(vec3((vUv + vec2(0.0, 0.004)) * vec2(2.5, 3.5) + 5.7, t)) - curl.y) * 60.0;
+  float crease = clamp(length(g) - 0.6, 0.0, 1.0) * melt;
+  smeared *= 1.0 - 0.45 * crease;
+  smeared += pow(clamp(dot(normalize(vec3(g, 1.0)), normalize(uLight)), 0.0, 1.0), 18.0) * 0.5 * melt * uGloss;
+  float moved = melt;
 
   // Liquid surface from the echo field: height = echo, normal = its gradient.
   float e = echoAt(vUv);
   vec2 d = uTexel * 3.0;
   float ex = echoAt(vUv + vec2(d.x, 0.0)) - echoAt(vUv - vec2(d.x, 0.0));
   float ey = echoAt(vUv + vec2(0.0, d.y)) - echoAt(vUv - vec2(0.0, d.y));
-  float wob = snoise(vec3(vUv * 6.0, uTime * 0.4)) * 0.15;
-  vec3 nrm = normalize(vec3(-ex * 6.0 + wob, -ey * 6.0 - wob, 1.0));
+  float wob = snoise(vec3(vUv * 3.0, uTime * 0.3)) * 0.06;
+  vec3 nrm = normalize(vec3(-ex * 4.0 + wob, -ey * 4.0 - wob, 1.0));
   float diff = clamp(dot(nrm, normalize(uLight)), 0.0, 1.0);
   float spec = pow(clamp(dot(reflect(-normalize(uLight), nrm), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 24.0);
-  vec3 liquid = paletteAt(0.15 + 0.55 * diff + 0.2 * e) + spec * uGloss;
+  // Deep blue where the echo is thick, lighter towards its soft edge, a soft sheen on top.
+  vec3 liquid = paletteAt(0.1 + 0.45 * (1.0 - e) + 0.25 * diff) + spec * uGloss * 0.5;
 
-  // Echo shows only where the person is not now; a soft halo glows around it.
-  float trail = clamp(e - personWide, 0.0, 1.0);
-  float a = smoothstep(0.08, 0.45, trail) * uEchoAmount;
-  float halo = smoothstep(0.0, 0.3, e) * (1.0 - a) * (1.0 - personWide) * uHalo;
-  vec3 col = mix(cam, uPalette[1], halo * 0.45);
+  // Echo shows only where the person is not now: a solid blue ghost with a wide soft edge.
+  float trail = clamp(e - person, 0.0, 1.0);
+  float a = smoothstep(0.03, 0.4, trail) * uEchoAmount;
+  float halo = smoothstep(0.0, 0.5, e) * (1.0 - person) * uHalo;
+  vec3 col = mix(cam, uPalette[1], clamp(halo * 0.55, 0.0, 1.0));
   col = mix(col, liquid, a);
+  // Thin pale rim right at the person's outline, as in the reference.
+  float rim = clamp(personWide - person, 0.0, 1.0) * clamp(e, 0.0, 1.0);
+  col = mix(col, vec3(0.92, 0.96, 1.0), rim * 0.5 * uEchoAmount);
 
   // The person, time-smeared, with a hint of liquid colour where the smear is strongest.
-  vec3 personCol = mix(smeared, paletteAt(0.55 + 0.35 * diff), moved * uEdgeTint * 0.35);
-  col = mix(col, personCol, personWide);
+  vec3 personCol = mix(smeared, paletteAt(0.3 + 0.4 * diff), moved * uEdgeTint * 0.15);
+  col = mix(col, personCol, person);
   gl_FragColor = vec4(col, 1.0);
 }
 `
@@ -172,22 +219,25 @@ export const createLiquidSmear = ({
   resolution = 0.5,   // echo/mask resolution vs screen; lower = faster on budget phones
   historyResolution = 0.75, // resolution of the stored frames (sharper smear when higher)
   every = 2,          // store a frame every N camera frames (longer reach, same memory)
-  delay = 0.85,       // 0..1 how far back in time the smear reaches (up to 8 stored frames)
+  meltWarp = 0.06,    // how far moving parts of the person get pulled around (screen fraction)
+  meltLength = 0.95,  // how long parts stay liquid after moving (per 1/30 s)
+  meltGain = 1.0,     // how quickly movement turns into melt
+  delay = 0.3,        // 0..1 extra time smear inside melting parts (up to 8 stored frames)
   strips = 28,        // vertical strips in the smear
   stripMix = 0.0,     // 0 = smooth liquid waves, 1 = hard glitch strips
   warp = 0.03,        // liquid curl along the seams of the smear
   drift = 0.15,       // how fast the smear pattern moves
   echo = 0.95,        // 0..1 visibility of the blue echo behind the person
-  echoLength = 0.975, // persistence of the echo per 1/30 s (higher = longer trails)
-  echoSpread = 3,     // how soft and wide the echo edges grow
-  halo = 0.8,         // soft blue glow around the echo
-  gloss = 0.9,        // white highlight streaks on the liquid
-  edgeTint = 0.5,     // liquid colour where the person smears most
-  palette = null,     // 4 hex colours dark -> light; defaults to the brand palette
+  echoLength = 0.985, // persistence of the echo per 1/30 s (higher = longer trails)
+  echoSpread = 4,     // how soft and wide the echo edges grow
+  halo = 0.9,         // soft blue glow spreading out from the echo
+  gloss = 0.6,        // sheen on the liquid
+  edgeTint = 0.5,     // blue tint where the person melts most
+  palette = ['#0a2fb8', '#1f5cf0', '#4a93ff', '#cfe6ff'], // dark -> light; pass getBrand().palette to re-skin
 } = {}) => {
-  const settings = {echoLength, every}
+  const settings = {echoLength, every, meltLength}
   const half = THREE.HalfFloatType
-  let prev, flow, person, echoPP
+  let prev, flow, person, echoPP, meltPP
   const hist = []
   const ages = new Array(HISTORY).fill(99)
   let head = 0
@@ -206,7 +256,13 @@ export const createLiquidSmear = ({
     uKeep: {value: echoLength}, uSpread: {value: echoSpread},
   }
   const echoMat = fx.material({fragmentShader: ECHO, uniforms: echoUniforms})
+  const meltUniforms = {
+    tMelt: {value: null}, tFlow: {value: null}, tPerson: {value: null}, uFlowTexel: {value: flowTexel},
+    uKeep: {value: meltLength}, uGain: {value: meltGain},
+  }
+  const meltMat = fx.material({fragmentShader: MELT, uniforms: meltUniforms})
   const outUniforms = {
+    tMelt: {value: null}, uMeltWarp: {value: meltWarp},
     uAge: {value: ages}, tEcho: {value: null}, tPerson: {value: null}, uTexel: {value: texel},
     uDelay: {value: delay}, uStrips: {value: strips}, uStripMix: {value: stripMix}, uDrift: {value: drift}, uWarp: {value: warp},
     uEchoAmount: {value: echo}, uGloss: {value: gloss}, uHalo: {value: halo}, uEdgeTint: {value: edgeTint},
@@ -223,6 +279,7 @@ export const createLiquidSmear = ({
       flow = fx.createTarget(resolution * 0.5, {type: half})
       person = fx.createTarget(resolution)
       echoPP = fx.createPingPong(resolution, {type: half})
+      meltPP = fx.createPingPong(resolution * 0.5, {type: half})
       for (let i = 0; i < HISTORY; i++) {
         hist.push(fx.createTarget(historyResolution))
         outUniforms[`tH${i}`].value = hist[i].texture
@@ -233,7 +290,9 @@ export const createLiquidSmear = ({
         texel.set(1 / prev.width, 1 / prev.height)
         flowTexel.set(1 / flow.width, 1 / flow.height)
         // Persistence is defined per 1/30 s, so trails last as long at 24, 30 or 60 fps.
-        echoUniforms.uKeep.value = Math.pow(settings.echoLength, Math.max(dt, 1 / 120) * 30)
+        const k = Math.max(dt, 1 / 120) * 30
+        echoUniforms.uKeep.value = Math.pow(settings.echoLength, k)
+        meltUniforms.uKeep.value = Math.pow(settings.meltLength, k)
 
         maskMat.uniforms.tPrev.value = prev.texture
         if (mp) maskMat.uniforms.tMask.value = mp.maskTexture
@@ -257,6 +316,13 @@ export const createLiquidSmear = ({
         fx.renderPass(echoMat, echoPP.write)
         echoPP.swap()
 
+        meltUniforms.tMelt.value = meltPP.read.texture
+        meltUniforms.tFlow.value = flow.texture
+        meltUniforms.tPerson.value = person.texture
+        fx.renderPass(meltMat, meltPP.write)
+        meltPP.swap()
+
+        outUniforms.tMelt.value = meltPP.read.texture
         outUniforms.tEcho.value = echoPP.read.texture
         outUniforms.tPerson.value = person.texture
       })
@@ -274,7 +340,9 @@ export const createLiquidSmear = ({
       Object.entries(changes).forEach(([k, v]) => {
         if (MAP[k]) outUniforms[MAP[k]].value = v
         if (k === 'echoSpread') echoUniforms.uSpread.value = v
-        if (k === 'echoLength' || k === 'every') settings[k] = v
+        if (k === 'meltWarp') outUniforms.uMeltWarp.value = v
+        if (k === 'meltGain') meltUniforms.uGain.value = v
+        if (k === 'echoLength' || k === 'every' || k === 'meltLength') settings[k] = v
         if (k === 'palette') {
           palette = v
           outUniforms.uPalette.value = paletteColors()

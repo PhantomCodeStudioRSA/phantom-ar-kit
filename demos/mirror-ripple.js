@@ -5,8 +5,8 @@ const params = new URLSearchParams(location.search)
 const fx = createCameraFx()
 const mp = createMediaPipe({hands: true, fps: 30})
 const settings = {
-  follow: true, freq: 90, speed: 0.22, decay: 0.8, amount: 0.0016, squash: 0.55,
-  shade: 0.22, realSide: 0.15, emitEvery: 0.55, smoothing: 0.35, seam: 0, tintAmount: 0, tint: '#22d3ee',
+  follow: true, freq: 75, speed: 0.25, decay: 0.6, amount: 0.0016, squash: 0.55, squiggle: 0.06, reach: 0.18,
+  shade: 0.07, realSide: 0.15, emitEvery: 0.55, smoothing: 0.35, seam: 0, tintAmount: 0, tint: '#22d3ee',
 }
 const ripple = createMirrorRipple({fx, mp, ...settings})
 
@@ -26,6 +26,8 @@ startExperience({
       amount: [0, 0.006, 0.0001],
       squash: [0.2, 1, 0.01],
       shade: [0, 1, 0.01],
+      squiggle: [0, 0.2, 0.002],
+      reach: [0.02, 0.6, 0.01],
       realSide: [0, 1, 0.01],
       emitEvery: [0.1, 1.5, 0.01],
       smoothing: [0, 0.95, 0.01],

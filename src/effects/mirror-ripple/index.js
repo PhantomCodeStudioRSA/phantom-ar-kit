@@ -32,6 +32,8 @@ uniform float uRealSide;       // how much the real side ripples (0..1)
 uniform vec3 uTint;
 uniform float uTintAmount;
 uniform float uSeam;
+uniform float uSquiggle;      // how far the reflection jumps across the rings (seismograph look)
+uniform float uReach;         // how far from the surface the squiggle carries
 
 // Height of the water surface at p (aspect-corrected screen space).
 float waves(vec2 p, float aspect) {
@@ -48,10 +50,10 @@ float waves(vec2 p, float aspect) {
     float front = age * uSpeed;
     // Rings live inside the expanding front and fade with age and distance.
     float inside = smoothstep(front + 0.015, front - 0.04, d);
-    float fade = exp(-age * uDecay) * exp(-d * 7.0);
-    // Sharpened sine: thin bright/dark rings like the reference, not soft waves.
+    float fade = exp(-age * uDecay) * exp(-d * 3.5);
+    // Slightly sharpened sine: soft, thin rings, faint like light on still water.
     float w = sin((d - front) * uFreq);
-    h += sign(w) * pow(abs(w), 3.0) * inside * fade * r.w;
+    h += sign(w) * pow(abs(w), 1.6) * inside * fade * r.w;
   }
   return h;
 }
@@ -78,16 +80,23 @@ void main() {
   vec2 src = uv;
   if (onMirror > 0.5) {
     float mirrored = 2.0 * uAxis - coord;
-    // Past the screen edge, reflect again instead of stretching the edge pixels.
-    mirrored = mirrored > 1.0 ? 2.0 - mirrored : mirrored < 0.0 ? -mirrored : mirrored;
+    // Fold back into the picture however far past the edge it lands (no stretched edge pixels).
+    mirrored = 1.0 - abs(mod(mirrored, 2.0) - 1.0);
     if (uVertical > 0.5) src.x = mirrored; else src.y = mirrored;
   }
   float strength = mix(uRealSide, 1.0, onMirror);
-  vec3 col = sampleCamera(clamp(src + offset * strength, 0.0, 1.0)).rgb;
+  // The reflection jumps along the surface with the wave height: near the surface the
+  // mirrored hand breaks into the tall zig-zag of the reference, calming further away.
+  float near = exp(-abs(coord - uAxis) / max(uReach, 1e-3));
+  vec2 alongSurface = mix(vec2(1.0, 0.0), vec2(0.0, 1.0), uVertical);
+  vec2 jump = alongSurface * clamp(h, -1.5, 1.5) * uSquiggle * near * onMirror;
+  vec2 s2 = src + offset * strength + jump;
+  s2 = 1.0 - abs(mod(s2, 2.0) - 1.0);
+  vec3 col = sampleCamera(s2).rgb;
 
   // Thin light and dark lines on the rings, like light on a water surface.
-  col *= 1.0 + clamp(h, -1.0, 1.0) * uShade * strength;
-  col += clamp(length(grad) * 0.0012, 0.0, 0.12) * strength;
+  col *= 1.0 + clamp(h, -1.0, 1.0) * uShade;
+  col += clamp(length(grad) * 0.0006, 0.0, 0.06);
   col = mix(col, col * uTint * 1.4, clamp(abs(h) * uTintAmount, 0.0, 0.5) * strength);
 
   float seam = exp(-abs(coord - uAxis) * uResolution.x * 0.6);
@@ -129,13 +138,15 @@ export const createMirrorRipple = ({
   fingers = [HAND.INDEX_TIP],
   touchDistance = 0.035,   // fixed mode: how close a fingertip must get to the surface
   emitEvery = 0.55,         // follow mode: seconds between ripples while the finger is there
-  freq = 90,               // ring density
-  speed = 0.22,            // how fast rings spread
-  decay = 0.8,             // how fast rings fade
+  freq = 75,               // ring density
+  speed = 0.25,            // how fast rings spread
+  decay = 0.6,             // how fast rings fade
   amount = 0.0016,         // refraction strength (how much the reflection bends)
   squash = 0.55,           // ring ellipse: 1 = circles, smaller = thinner ellipses
-  shade = 0.22,            // light/dark ring lines
+  shade = 0.07,            // light/dark ring lines (faint, like the reference)
   realSide = 0.15,         // how much the real side ripples too
+  squiggle = 0.06,         // reflection zig-zag across the rings near the surface
+  reach = 0.18,            // how far from the surface the zig-zag carries
   tint = null,             // hex; defaults to brand accent (only used if tintAmount > 0)
   tintAmount = 0,
   seam = 0,                // brightness of a visible line at the surface
@@ -166,6 +177,8 @@ export const createMirrorRipple = ({
     uTint: {value: hexToRgb(tint || getBrand().colors.accent)},
     uTintAmount: {value: tintAmount},
     uSeam: {value: seam},
+    uSquiggle: {value: squiggle},
+    uReach: {value: reach},
   }
 
   const material = fx.material({fragmentShader: FRAGMENT, uniforms})
@@ -192,7 +205,7 @@ export const createMirrorRipple = ({
     const tip = fx.videoToScreen(lm)
     const target = across(tip)
     const cur = uniforms.uAxis.value
-    uniforms.uAxis.value = lastTip ? cur + (target - cur) * (1 - smoothing) : target
+    uniforms.uAxis.value = THREE.MathUtils.clamp(lastTip ? cur + (target - cur) * (1 - smoothing) : target, 0.02, 0.98)
     const moved = lastTip ? Math.hypot(tip.x - lastTip.x, tip.y - lastTip.y) : 1
     const arrived = !lastTip
     if (arrived || time - lastEmit > emitEvery || (moved > 0.06 && time - lastEmit > 0.25)) {
@@ -249,7 +262,7 @@ export const createMirrorRipple = ({
   })
 
   const NAMES = {axis: 'uAxis', freq: 'uFreq', speed: 'uSpeed', decay: 'uDecay', amount: 'uAmount',
-    squash: 'uSquash', shade: 'uShade', realSide: 'uRealSide', tintAmount: 'uTintAmount', seam: 'uSeam'}
+    squash: 'uSquash', shade: 'uShade', realSide: 'uRealSide', tintAmount: 'uTintAmount', seam: 'uSeam', squiggle: 'uSquiggle', reach: 'uReach'}
 
   return {
     pipelineModule,
