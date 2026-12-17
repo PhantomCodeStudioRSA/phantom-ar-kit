@@ -74,7 +74,7 @@ const buildMaterial = (opts, uniforms, fx = null) => {
         uniform float uMaskEdge; uniform float uMaskNoise;
         uniform vec3 uColorB; uniform float uRoughnessB; uniform float uCamReflectB;
         uniform float uCamReflect; uniform float uCamWarp; uniform float uCamFringe; uniform float uCamBlur; uniform float uCamGamma; uniform float uDripGloss;
-        uniform float uCamEnv; uniform float uCamEnvOuter; uniform float uCamEnvSpread; uniform float uCamEnvGain; uniform float uAdditive; uniform float uCamEnvSat;
+        uniform float uCamEnv; uniform float uEnvLift; uniform float uCamEnvOuter; uniform float uCamEnvSpread; uniform float uCamEnvGain; uniform float uAdditive; uniform float uCamEnvSat;
         uniform float uRain; uniform float uRainSpeed; uniform float uRainSize; uniform float uDropRefract;
         uniform float uDefinition; uniform float uBands; uniform float uCamBase; uniform float uCamFres; uniform float uSheen;
         vec2 dropN = vec2(0.0);
@@ -107,8 +107,11 @@ const buildMaterial = (opts, uniforms, fx = null) => {
           vec2 uv = vec2(0.5) + vec2(-r.x, r.y) * 0.5 * uCamEnvSpread;
           // Outer: reflect the surroundings at the edge of the picture (sky, room) instead
           // of the face itself, like a mirror showing what is around you.
-          vec2 rd = vec2(-r.x, r.y + 0.35);
-          vec2 outer = vec2(0.5) + rd / max(length(rd), 1e-3) * 0.44 + vec2(-r.x, r.y) * 0.06;
+          // Mostly the upper edge of the picture (above and around the head), never its centre
+          // where the face is; the upward bias keeps the direction smooth (no seams).
+          vec2 rd = vec2(-r.x * 1.2, r.y + 0.75);
+          float rl = max(length(rd), 1e-3);
+          vec2 outer = vec2(0.5) + rd / rl * (0.4 + 0.08 * min(rl, 1.5));
           uv = mix(uv, outer, uCamEnvOuter);
           vec2 bl = vec2(1.0, uResolution.x / uResolution.y) * (0.004 + rough * 0.06);
           vec3 c = sampleCamera(clamp(uv, 0.0, 1.0)).rgb * 0.4;
@@ -248,6 +251,15 @@ const buildMaterial = (opts, uniforms, fx = null) => {
             outgoingLight = mix(outgoingLight, env * F + camHi * 0.35, uCamEnv);
           } else {
             vec3 metal = env * diffuseColor.rgb * (1.0 + fres * 0.4);
+            // Coloured metal reflecting the surroundings: map the reflection's brightness
+            // through the gradient (rose gold: deep red shadows, peach highlights).
+            if (uRampMix > 0.0 && uCamReflect <= 0.0) {
+              float ls = pow(clamp(lumEnv / max(uCamEnvGain, 1e-3), 0.0, 1.0), uCamGamma / 2.2);
+              ls = clamp((ls - 0.5) * uCamContrast + 0.5 + uEnvLift - fres * 0.25, 0.0, 1.0);
+              ls = clamp(ls + uBands * 0.1 * sin(ls * 20.0), 0.0, 1.0);
+              vec3 rc = ls < 0.5 ? mix(uRamp0, uRamp1, ls * 2.0) : mix(uRamp1, uRamp2, ls * 2.0 - 1.0);
+              metal = mix(metal, pow(rc, vec3(2.2)) * uCamGain + camHi * uSpecBoost * 0.5, uRampMix);
+            }
             outgoingLight = mix(outgoingLight, metal, uCamEnv * metalnessFactor);
           }
         }
@@ -413,7 +425,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     uCamTint: {value: new THREE.Color(1, 1, 1)}, uCamSat: {value: 1}, uCamContrast: {value: 1}, uCamGain: {value: 1},
     uRamp0: {value: new THREE.Color()}, uRamp1: {value: new THREE.Color()}, uRamp2: {value: new THREE.Color()}, uRampMix: {value: 0}, uAutoExposure: {value: 0},
     uSpecBoost: {value: 0.5},
-    uCamEnv: {value: 0}, uCamEnvOuter: {value: 0}, uCamEnvSpread: {value: 0.6}, uCamEnvGain: {value: 1}, uAdditive: {value: 0}, uCamEnvSat: {value: 1},
+    uCamEnv: {value: 0}, uEnvLift: {value: 0}, uCamEnvOuter: {value: 0}, uCamEnvSpread: {value: 0.6}, uCamEnvGain: {value: 1}, uAdditive: {value: 0}, uCamEnvSat: {value: 1},
     uRain: {value: 0}, uRainSpeed: {value: 1}, uRainSize: {value: 0.14}, uDropRefract: {value: 0.02},
     uDefinition: {value: 0}, uBands: {value: 0}, uCamBase: {value: 0.9}, uCamFres: {value: 0.5}, uSheen: {value: 0}, uRimIri: {value: 0}, uEdgeFade: {value: 0.6},
     uDrips: {value: 0}, uDripOffset: {value: 0}, uDroplets: {value: 0}, uDropletSize: {value: 0.2},
@@ -464,6 +476,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     u.uCamEnv.value = fx ? (opts.camEnv ?? 1) : 0
     u.uCamEnvSpread.value = opts.camEnvSpread ?? 0.6
     u.uCamEnvOuter.value = opts.camEnvOuter || 0
+    u.uEnvLift.value = opts.envLift || 0
     u.uCamEnvGain.value = opts.camEnvGain ?? 1
     u.uCamEnvSat.value = opts.camEnvSaturation ?? 1
     u.uRain.value = opts.rain || 0

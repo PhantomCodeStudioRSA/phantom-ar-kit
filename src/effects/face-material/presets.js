@@ -20,24 +20,27 @@ export const PRESETS = {
     warp: 0.06,             // vertex displacement, as a fraction of face width
     warpScale: 4,           // noise frequency across the face
     warpSpeed: 0.5,
-    normalWobble: 2.0,      // liquid ripples in the reflection
-    wobbleScale: 3.5,
-    camReflect: 1,          // 0..1, how much of the live camera makes up the chrome (needs fx)
+    normalWobble: 1.1,      // liquid ripples in the reflection
+    wobbleScale: 2.2,
+    camReflect: 0,          // 0..1, how much of the live camera makes up the chrome (needs fx)
     camWarp: 0.09,          // how strongly the surface bends it (keep small: stays on the face)
     camFringe: 0.12,        // RGB split in the bent reflection
     camBlur: 0.03,          // smooths skin detail into molten metal
     definition: 0.2,        // crispness: brings back edges and sharp highlights
-    bands: 0.3,            // liquid-metal contour bands
+    bands: 0.05,            // liquid-metal contour bands
     camTint: '#ffffff',
     camRamp: ['#7a2030', '#f49478', '#fff4ec'],  // gradient map: dark / mid / light
     camRampMix: 0.95,       // 0 = real colours, 1 = pure copper ramp
-    camGamma: 0.7,          // lifts darker skin so the copper stays bright
+    camGamma: 0.6,          // lifts darker skin so the copper stays bright
     camSaturation: 1.3,
-    camContrast: 1.3,
+    camContrast: 1.1,
     camGain: 1.0,
-    specBoost: 1.0,         // highlights from bright parts of the camera feed
+    specBoost: 1.2,         // highlights from bright parts of the camera feed
     camEnv: 1,              // reflections come from the camera feed
-    camEnvSpread: 0.7,
+    camEnvOuter: 1,         // reflect the surroundings, never the face itself
+    camEnvGain: 1.6,
+    envLift: 0.25,          // brighter metal: mostly peach, red only in the deep folds
+    camEnvSpread: 1,
     rimIridescence: 1.0,    // rainbow film towards the edges
     edgeFade: 0.35,          // soft fade at the face outline, eyes and mouth (0 = hard)
     layers: 3,              // face meshes stacked behind each other (1 = off)
@@ -51,7 +54,7 @@ export const PRESETS = {
     layerLooks: [
       {delay: 0.1, scale: 1.06, depth: 0.03,
         camRamp: ['#4a0614', '#e2263e', '#ff8a95'], camRampMix: 1, rimIridescence: 0.8},
-      {delay: 0.24, scale: 1.13, depth: 0.08, opacity: 0.4, metalness: 0, roughness: 0.03, iridescence: 1,
+      {delay: 0.24, scale: 1.13, depth: 0.08, opacity: 0.4, metalness: 0, roughness: 0.03, iridescence: 1, camReflect: 1,
         camRampMix: 0, camWarp: 0.25, camBlur: 0.01, definition: 0, bands: 0, autoExposure: 0,
         camSaturation: 0.2, camContrast: 0.9, camGamma: 0.8, camGain: 1.7, rimIridescence: 1.6, specBoost: 1.5},
     ],

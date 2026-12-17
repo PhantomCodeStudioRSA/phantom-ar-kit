@@ -29,6 +29,7 @@ const SLIDERS = {
   camEnv: [0, 1, 0.01],
   camEnvSpread: [0.1, 2, 0.01],
   camEnvOuter: [0, 1, 0.01],
+  envLift: [-0.5, 0.8, 0.01],
   camEnvGain: [0.2, 4, 0.01],
   specBoost: [0, 2, 0.01],
   rimIridescence: [0, 2, 0.01],
