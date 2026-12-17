@@ -32,6 +32,9 @@ This is Phantom Code's WebAR component library: the open-source 8th Wall engine,
 5. Run `npm run check -- <name>` and look at `.check/*.png`.
 6. Match against the reference. Put clean test footage in `public/test-media/` (it's gitignored), open `demos/<name>.html?sim=/test-media/<clip>.mp4` headlessly, and compare screenshots side by side with the reference frames. Under `npm run dev`, the simulator runs real MediaPipe face, hand and selfie tracking (legacy solutions packages in devDependencies), and the face drives 8th Wall's exact mesh (`tools/sim/face-mesh-8thwall.json`). Test on a phone before shipping.
 
+## Standard face test clip (always use it)
+Every face filter (face-material presets and anything else in face mode) is tested on the owner's chosen clip, `public/test-media/fvr.y4m` (a real face turning, from the "Filter vs Reality" reel; converted at 480x854, played forward then backward). Run it through the real engine with `FAKE_CAM=public/test-media/fvr.y4m` and `?engine=local&desktop`, and compare against the reference frames. Don't substitute other footage (the sliding photo `person-move.y4m` or `portrait.y4m`) for face reviews; if a test needs more movement than the clip has, say so and ask for a clip. The source video is gitignored with the rest of `public/test-media/`.
+
 ## Testing on the real engine (not the simulator)
 `npm run dev`, then open a page with `?engine=local&desktop`. This loads the actual 8th Wall engine from node_modules (served raw at `/vendor/8thwall/...` by a Vite plugin) and allows desktop webcams. Headless Chrome can feed a clip as the camera with `--use-file-for-fake-video-capture=clip.y4m` (convert with ffmpeg). Face tracking works this way. Image-target detection did not trigger under headless SwiftShader, so test image targets on a phone.
 
