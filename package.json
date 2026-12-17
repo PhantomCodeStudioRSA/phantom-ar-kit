@@ -1,0 +1,23 @@
+{
+  "name": "phantom-ar-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phantom Code WebAR component kit, built on the open-source 8th Wall engine with MediaPipe add-ons.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "new-project": "node tools/new-project.mjs",
+    "make-target": "node tools/make-target.mjs",
+    "optimize": "node tools/optimize-assets.mjs",
+    "check": "node tools/check.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.0.0"
+  }
+}

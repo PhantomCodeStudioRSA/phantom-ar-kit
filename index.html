@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Phantom AR Kit</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0; min-height: 100vh; background: #0b0b12; color: #fff;
+      font: 16px/1.5 system-ui, -apple-system, sans-serif;
+      display: flex; justify-content: center;
+    }
+    main { width: min(560px, 100%); padding: 40px 20px 60px; box-sizing: border-box; }
+    h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: 0.02em; }
+    .sub { opacity: 0.6; margin: 0 0 28px; }
+    a.card {
+      display: block; text-decoration: none; color: inherit;
+      padding: 18px 20px; margin-bottom: 12px; border-radius: 16px;
+      background: linear-gradient(135deg, rgba(123, 92, 255, 0.18), rgba(34, 211, 238, 0.08));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    a.card:active { transform: scale(0.99); }
+    .card h2 { margin: 0; font-size: 18px; }
+    .card p { margin: 4px 0 0; opacity: 0.7; font-size: 14px; }
+    .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1); margin-left: 6px; vertical-align: 2px; }
+    .note { opacity: 0.55; font-size: 13px; margin-top: 28px; }
+    .note a { color: #22d3ee; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Phantom AR Kit</h1>
+    <p class="sub">Open on your phone. Add <code>?debug</code> to any demo for tuning sliders.</p>
+
+    <a class="card" href="demos/face-material.html">
+      <h2>Face Material <span class="tag">8th Wall face</span></h2>
+      <p>Liquid chrome, chrome patches, mirror melt and wet glaze presets.</p>
+    </a>
+    <a class="card" href="demos/mirror-ripple.html">
+      <h2>Mirror Ripple <span class="tag">+ hand tracking</span></h2>
+      <p>Touch the mirror line and the reflection ripples like water.</p>
+    </a>
+    <a class="card" href="demos/liquid-smear.html">
+      <h2>Liquid Smear <span class="tag">+ segmentation</span></h2>
+      <p>Movement melts into liquid paint, then settles back.</p>
+    </a>
+    <a class="card" href="demos/skin-texture.html">
+      <h2>Skin Texture <span class="tag">+ segmentation</span></h2>
+      <p>Hands turn to liquid marble chrome with a glowing ring.</p>
+    </a>
+    <a class="card" href="demos/artwork-alive.html">
+      <h2>Artwork Comes Alive <span class="tag">8th Wall image target</span></h2>
+      <p>A sculpture emerges from the print. Point at the
+        <a href="image-targets/phantom-poster_original.jpg" style="color:#22d3ee">test poster</a>
+        on another screen.</p>
+    </a>
+
+    <p class="note">Built on the open-source <a href="https://8thwall.org">8th Wall</a> engine, with MediaPipe for hands and segmentation.</p>
+  </main>
+</body>
+</html>

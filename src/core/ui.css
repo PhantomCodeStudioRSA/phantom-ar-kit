@@ -1,0 +1,162 @@
+/* Phantom AR Kit UI layer. Colours come from brand.js via CSS variables. */
+:root {
+  --pak-primary: #7b5cff;
+  --pak-accent: #22d3ee;
+  --pak-bg: #0b0b12;
+  --pak-text: #fff;
+  --pak-font: system-ui, sans-serif;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  font-family: var(--pak-font);
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+canvas#camerafeed {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+.pak-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  color: var(--pak-text);
+  background: var(--pak-bg);
+  text-align: center;
+  padding: 32px;
+  box-sizing: border-box;
+  transition: opacity 0.4s ease;
+}
+
+.pak-overlay.pak-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pak-logo {
+  max-width: 50vw;
+  max-height: 20vh;
+}
+
+.pak-logo-text {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.pak-spinner {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.15);
+  border-top-color: var(--pak-accent);
+  animation: pak-spin 0.9s linear infinite;
+}
+
+@keyframes pak-spin {
+  to { transform: rotate(360deg); }
+}
+
+.pak-btn {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 14px 28px;
+  font: 600 16px var(--pak-font);
+  color: #fff;
+  background: linear-gradient(135deg, var(--pak-primary), var(--pak-accent));
+  cursor: pointer;
+}
+
+.pak-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 120px;
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 15px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 0.3s ease;
+  white-space: nowrap;
+}
+
+.pak-hint.pak-hidden {
+  opacity: 0;
+}
+
+.pak-toolbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 45;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+}
+
+.pak-shutter {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  background: rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.pak-shutter:active { transform: scale(0.92); }
+.pak-shutter.pak-recording { background: #ff3b5c; }
+
+.pak-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.pak-preview img,
+.pak-preview video {
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: 16px;
+}
+
+.pak-preview-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.pak-btn.pak-secondary {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.pak-error h2 { margin: 0; }
+.pak-error p { margin: 0; opacity: 0.8; max-width: 320px; }

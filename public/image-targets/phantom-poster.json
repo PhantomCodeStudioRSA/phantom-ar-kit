@@ -1,0 +1,23 @@
+{
+  "imagePath": "image-targets/phantom-poster_luminance.jpg",
+  "metadata": null,
+  "name": "phantom-poster",
+  "type": "PLANAR",
+  "properties": {
+    "left": 0,
+    "top": 0,
+    "width": 1200,
+    "height": 1600,
+    "isRotated": false,
+    "originalWidth": 1200,
+    "originalHeight": 1600
+  },
+  "resources": {
+    "originalImage": "phantom-poster_original.jpg",
+    "croppedImage": "phantom-poster_cropped.jpg",
+    "thumbnailImage": "phantom-poster_thumbnail.jpg",
+    "luminanceImage": "phantom-poster_luminance.jpg"
+  },
+  "created": 1797513646261,
+  "updated": 1797513646261
+}
