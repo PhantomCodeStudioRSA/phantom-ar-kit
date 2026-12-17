@@ -17,29 +17,29 @@ export const PRESETS = {
     roughness: 0.12,
     iridescence: 0,
     opacity: 1,
-    warp: 0.04,             // vertex displacement, as a fraction of face width
+    warp: 0.06,             // vertex displacement, as a fraction of face width
     warpScale: 4,           // noise frequency across the face
     warpSpeed: 0.5,
-    normalWobble: 1.5,      // liquid ripples in the reflection
+    normalWobble: 2.4,      // liquid ripples in the reflection
     wobbleScale: 3.5,
     camReflect: 1,          // 0..1, how much of the live camera makes up the chrome (needs fx)
-    camWarp: 0.075,         // how strongly the surface bends it (keep small: stays on the face)
+    camWarp: 0.12,          // how strongly the surface bends it (keep small: stays on the face)
     camFringe: 0.12,        // RGB split in the bent reflection
-    camBlur: 0.007,         // smooths skin detail into molten metal
-    definition: 0.7,        // crispness: brings back edges and sharp highlights
-    bands: 0.35,            // liquid-metal contour bands
+    camBlur: 0.02,          // smooths skin detail into molten metal
+    definition: 0.45,        // crispness: brings back edges and sharp highlights
+    bands: 0.55,            // liquid-metal contour bands
     camTint: '#ffffff',
     camRamp: ['#7a2030', '#f49478', '#fff4ec'],  // gradient map: dark / mid / light
-    camRampMix: 0.85,       // 0 = real colours, 1 = pure copper ramp
+    camRampMix: 0.95,       // 0 = real colours, 1 = pure copper ramp
     camGamma: 0.7,          // lifts darker skin so the copper stays bright
     camSaturation: 1.3,
     camContrast: 1.5,
     camGain: 1.0,
-    specBoost: 0.6,         // highlights from bright parts of the camera feed
+    specBoost: 1.0,         // highlights from bright parts of the camera feed
     camEnv: 1,              // reflections come from the camera feed
     camEnvSpread: 0.7,
-    rimIridescence: 0.7,    // rainbow film towards the edges
-    edgeFade: 0.7,          // soft fade at the face outline, eyes and mouth (0 = hard)
+    rimIridescence: 1.0,    // rainbow film towards the edges
+    edgeFade: 0.35,          // soft fade at the face outline, eyes and mouth (0 = hard)
   },
   veneno: {
     env: ['#221d48', '#8f87da', '#ffffff', '#f4f2ff'],   // lavender studio with dark contrast
