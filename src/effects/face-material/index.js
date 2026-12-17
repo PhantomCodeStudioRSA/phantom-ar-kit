@@ -20,6 +20,7 @@ import * as THREE from 'three'
 import {PRESETS} from './presets.js'
 import {loadMask} from './masks.js'
 import {NOISE, CAMERA_HEADER} from '../../shaders/common.js'
+import {createFallingDrops, DRIP_POINTS} from './falling-drops.js'
 import {createEnvironment} from '../../core/environment.js'
 
 const vec3 = hex => new THREE.Color(hex)
@@ -72,7 +73,7 @@ const buildMaterial = (opts, uniforms, fx = null) => {
         uniform float uMaskEdge; uniform float uMaskNoise;
         uniform vec3 uColorB; uniform float uRoughnessB; uniform float uCamReflectB;
         uniform float uCamReflect; uniform float uCamWarp; uniform float uCamFringe; uniform float uCamBlur; uniform float uCamGamma; uniform float uDripGloss;
-        uniform float uCamEnv; uniform float uCamEnvSpread; uniform float uCamEnvGain; uniform float uAdditive; uniform float uCamEnvSat;
+        uniform float uCamEnv; uniform float uCamEnvOuter; uniform float uCamEnvSpread; uniform float uCamEnvGain; uniform float uAdditive; uniform float uCamEnvSat;
         uniform float uRain; uniform float uRainSpeed; uniform float uRainSize; uniform float uDropRefract;
         uniform float uDefinition; uniform float uBands; uniform float uCamBase; uniform float uCamFres; uniform float uSheen;
         vec2 dropN = vec2(0.0);
@@ -103,6 +104,11 @@ const buildMaterial = (opts, uniforms, fx = null) => {
         // rougher surfaces sample a wider area for a blurrier reflection.
         vec3 camEnvAt(vec3 r, float rough) {
           vec2 uv = vec2(0.5) + vec2(-r.x, r.y) * 0.5 * uCamEnvSpread;
+          // Outer: reflect the surroundings at the edge of the picture (sky, room) instead
+          // of the face itself, like a mirror showing what is around you.
+          vec2 rd = vec2(-r.x, r.y + 0.35);
+          vec2 outer = vec2(0.5) + rd / max(length(rd), 1e-3) * 0.44 + vec2(-r.x, r.y) * 0.06;
+          uv = mix(uv, outer, uCamEnvOuter);
           vec2 bl = vec2(1.0, uResolution.x / uResolution.y) * (0.004 + rough * 0.06);
           vec3 c = sampleCamera(clamp(uv, 0.0, 1.0)).rgb * 0.4;
           c += sampleCamera(clamp(uv + vec2(bl.x, 0.0), 0.0, 1.0)).rgb * 0.15;
@@ -396,7 +402,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     uCamTint: {value: new THREE.Color(1, 1, 1)}, uCamSat: {value: 1}, uCamContrast: {value: 1}, uCamGain: {value: 1},
     uRamp0: {value: new THREE.Color()}, uRamp1: {value: new THREE.Color()}, uRamp2: {value: new THREE.Color()}, uRampMix: {value: 0}, uAutoExposure: {value: 0},
     uSpecBoost: {value: 0.5},
-    uCamEnv: {value: 0}, uCamEnvSpread: {value: 0.6}, uCamEnvGain: {value: 1}, uAdditive: {value: 0}, uCamEnvSat: {value: 1},
+    uCamEnv: {value: 0}, uCamEnvOuter: {value: 0}, uCamEnvSpread: {value: 0.6}, uCamEnvGain: {value: 1}, uAdditive: {value: 0}, uCamEnvSat: {value: 1},
     uRain: {value: 0}, uRainSpeed: {value: 1}, uRainSize: {value: 0.14}, uDropRefract: {value: 0.02},
     uDefinition: {value: 0}, uBands: {value: 0}, uCamBase: {value: 0.9}, uCamFres: {value: 0.5}, uSheen: {value: 0}, uRimIri: {value: 0}, uEdgeFade: {value: 0.6},
     uDrips: {value: 0}, uDripOffset: {value: 0}, uDroplets: {value: 0}, uDropletSize: {value: 0.2},
@@ -437,6 +443,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     u.uSpecBoost.value = opts.specBoost ?? 0.5
     u.uCamEnv.value = fx ? (opts.camEnv ?? 1) : 0
     u.uCamEnvSpread.value = opts.camEnvSpread ?? 0.6
+    u.uCamEnvOuter.value = opts.camEnvOuter || 0
     u.uCamEnvGain.value = opts.camEnvGain ?? 1
     u.uCamEnvSat.value = opts.camEnvSaturation ?? 1
     u.uRain.value = opts.rain || 0
@@ -559,6 +566,48 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     })
   }
 
+  // Rain falling off the face: drops gather at the chin, jaw, nose tip and lips and fall.
+  let falling = null
+  let fallTimer = 0
+  const dripTotal = DRIP_POINTS.reduce((a, [, w]) => a + w, 0)
+  const pickDripPoint = () => {
+    let r = Math.random() * dripTotal
+    for (const [idx, w] of DRIP_POINTS) if ((r -= w) <= 0) return idx
+    return 152
+  }
+  const _v = new THREE.Vector3()
+  const _n = new THREE.Vector3()
+  const updateFalling = (dt) => {
+    const rate = opts.fallingDrops || 0
+    if (!falling) {
+      if (!rate || !scene) return
+      falling = createFallingDrops({scene, fx})
+    }
+    const entry = [...faces.values()].find(f => f.anchor.visible)
+    const width = uniforms.uFaceSize.value * (entry ? entry.anchor.scale.x : 1)
+    if (entry && rate > 0) {
+      fallTimer += dt * rate
+      const pos = entry.geometry.attributes.position.array
+      const nor = entry.geometry.attributes.normal.array
+      while (fallTimer >= 1) {
+        fallTimer -= 1
+        const i = pickDripPoint()
+        _v.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])
+        _n.set(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]).normalize()
+        // Sit just off the skin, a touch below the point, then into world space.
+        const size = width * (opts.fallingSize ?? 0.025) * (0.6 + Math.random() * 0.8)
+        _v.addScaledVector(_n, size / entry.anchor.scale.x)
+        entry.mesh.localToWorld(_v)
+        falling.spawn(_v, size)
+      }
+    }
+    falling.update(dt, {
+      gravity: width * (opts.fallingGravity ?? 9),   // in face widths per second squared
+      down: _n.set(0, -1, 0),
+      refract: opts.dropRefract ?? 0.03,
+    })
+  }
+
   const show = ({detail}) => {
     if (!geometry || !material) return
     const entry = ensureFace(detail.id)
@@ -623,6 +672,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
       uniforms.uFaceTime.value = (now - t0) / 1000
       uniforms.uDripOffset.value += dt * (opts.dripSpeed || 0)
       updateLayers(dt)
+      updateFalling(dt)
     },
     listeners: [
       {event: 'facecontroller.faceloading', process: ({detail}) => { geometry = buildGeometry(detail) }},

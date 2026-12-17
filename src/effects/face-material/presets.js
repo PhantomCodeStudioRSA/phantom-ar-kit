@@ -88,7 +88,7 @@ export const PRESETS = {
   },
   mirrorMelt: {
     env: 'sky',
-    envIntensity: 1.3,
+    envIntensity: 1.7,
     color: '#eef6ff',
     metalness: 1,
     roughness: 0.02,
@@ -98,7 +98,7 @@ export const PRESETS = {
     warpSpeed: 0.9,
     normalWobble: 0.55,
     wobbleScale: 3,
-    camReflect: 1,          // the mirror IS the camera, refracted: background and warped features
+    camReflect: 0.6,        // warped bits of the face show through the mirror
     camWarp: 0.45,
     camFringe: 0.05,        // rainbow edges on the warped streaks
     definition: 0.8,
@@ -107,9 +107,11 @@ export const PRESETS = {
     camTint: '#eef4ff',
     camGain: 1.15,
     camGamma: 0.85,
-    specBoost: 0.3,
-    camEnv: 1,
+    specBoost: 0.8,
+    camEnv: 0.3,            // mostly a bright sky mirror, with a hint of your surroundings
     camEnvSpread: 1,
+    camEnvOuter: 1,         // the mirror reflects your surroundings (sky, room), not your face
+    camEnvGain: 1.5,
     mask: 'melt',
     maskMode: 'cutout',
     maskSeed: 3,
@@ -147,6 +149,9 @@ export const PRESETS = {
     dropRefract: 0.045,     // lens strength of each drop
     droplets: 0.55,         // small sticky beads
     dropletSize: 0.22,
+    fallingDrops: 12,       // drops per second that gather at the chin, jaw and nose and fall off
+    fallingSize: 0.04,      // their size, as a fraction of face width
+    fallingGravity: 9,      // how fast they fall, in face widths per second squared
     drips: false,
     edgeFade: 0.7,
   },

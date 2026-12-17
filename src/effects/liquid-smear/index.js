@@ -235,7 +235,7 @@ export const createLiquidSmear = ({
   edgeTint = 0.5,     // blue tint where the person melts most
   palette = ['#0a2fb8', '#1f5cf0', '#4a93ff', '#cfe6ff'], // dark -> light; pass getBrand().palette to re-skin
 } = {}) => {
-  const settings = {echoLength, every, meltLength}
+  const settings = {echoLength, every, meltLength, meltGain}
   const half = THREE.HalfFloatType
   let prev, flow, person, echoPP, meltPP
   const hist = []
@@ -316,6 +316,7 @@ export const createLiquidSmear = ({
         fx.renderPass(echoMat, echoPP.write)
         echoPP.swap()
 
+        meltUniforms.uGain.value = frame < 12 ? 0 : settings.meltGain
         meltUniforms.tMelt.value = meltPP.read.texture
         meltUniforms.tFlow.value = flow.texture
         meltUniforms.tPerson.value = person.texture
@@ -341,8 +342,7 @@ export const createLiquidSmear = ({
         if (MAP[k]) outUniforms[MAP[k]].value = v
         if (k === 'echoSpread') echoUniforms.uSpread.value = v
         if (k === 'meltWarp') outUniforms.uMeltWarp.value = v
-        if (k === 'meltGain') meltUniforms.uGain.value = v
-        if (k === 'echoLength' || k === 'every' || k === 'meltLength') settings[k] = v
+        if (k === 'echoLength' || k === 'every' || k === 'meltLength' || k === 'meltGain') settings[k] = v
         if (k === 'palette') {
           palette = v
           outUniforms.uPalette.value = paletteColors()
