@@ -38,8 +38,8 @@ try {
 // file is missing, the code falls back to Google's URL for it.
 const MP_MODELS = {
   hands: ['hand_landmarker.task', 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'],
-  selfie: ['selfie_segmenter.task', 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.task'],
-  multiclass: ['selfie_multiclass_256x256.task', 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.task'],
+  selfie: ['selfie_segmenter.tflite', 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite'],
+  multiclass: ['selfie_multiclass_256x256.tflite', 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite'],
 }
 const mediapipeAssets = () => {
   let dev = false
@@ -87,7 +87,7 @@ const mediapipeAssets = () => {
 export default defineConfig({
   base: './',
   plugins: [vendor8thWall(), mediapipeAssets()],
-  assetsInclude: ['**/*.task'],
+  assetsInclude: ['**/*.task', '**/*.tflite'],
   server: {
     // Tunnels for testing on a phone (camera needs HTTPS): ngrok, cloudflared, etc.
     allowedHosts: ['.ngrok-free.app', '.ngrok-free.dev', '.trycloudflare.com'],
