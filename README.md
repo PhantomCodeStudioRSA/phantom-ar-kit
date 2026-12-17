@@ -6,7 +6,7 @@ Phantom Code's WebAR component library. It's built on the **open-source 8th Wall
 |---|---|---|---|
 | `createFaceMaterial` | Liquid chrome face, VENENO chrome patches, mirror melt, wet glaze | Face Effects | none |
 | `createArtworkAlive` | vonmash x xopherwallace framed bust | Image Targets | none |
-| `createMirrorRipple` | "Have you touched virtuality yet" | Camera pipeline | MediaPipe hands |
+| `createMirrorRipple` | "Have you touched virtuality yet": a water mirror that follows the fingertip | Camera pipeline | MediaPipe hands |
 | `createLiquidSmear` | Xbox liquid melt | Camera pipeline | MediaPipe selfie segmentation (optional) |
 | `createSkinTexture` | Painted chrome hands | Camera pipeline | MediaPipe multiclass segmentation |
 
@@ -73,9 +73,9 @@ Entrances are `emerge` (out of the print), `rise` (up from the bottom edge) or `
 ```js
 const fx = createCameraFx()
 const mp = createMediaPipe({hands: true})
-const ripple = createMirrorRipple({fx, mp, reflectSide: 'left', tint: '#22d3ee'})
+const ripple = createMirrorRipple({fx, mp, reflectSide: 'left'})
 ```
-A fingertip touching the mirror line starts the ripples, and taps on the screen do too. A synthesised touch sound is included, and `sound: false` turns it off.
+By default (`follow: true`), the mirror surface sits at the index fingertip, so the hand meets its own reflection. Each touch sends thin elliptical ripples through it that bend the reflection. Use `follow: false` for a fixed line that ripples when touched. Taps on the screen also ripple, and `sound: false` turns off the touch sound. The look is set by `freq`, `speed`, `decay`, `amount`, `squash`, `shade` and `realSide`.
 
 ### Liquid Smear (`mode: 'camera'`)
 ```js

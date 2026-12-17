@@ -156,7 +156,7 @@ export const createMediaPipe = ({
     flip = !flip
 
     if (sim) {
-      if (hands) state.hands = sim.fakeHands()
+      if (hands) state.hands = sim.fakeHands(video)
       if (segmentation) {
         const m = sim.masks(video)
         writeMask(segmentation === 'selfie' ? [m[2]] : m)

@@ -1,6 +1,7 @@
 // Mirror Ripple component (reference: "Have you touched virtuality yet").
-// Half the screen becomes a live mirror of the other half. When a fingertip touches the
-// mirror line, liquid rings spread from that point and warp the reflection.
+// The camera image is mirrored at a vertical "water" surface that sits at your fingertip:
+// your hand meets its own reflection, and every touch sends elliptical ripples through the
+// surface that bend and smear the reflection like water seen from the side.
 //
 // 8th Wall camera pipeline + MediaPipe hand tracking (8th Wall has no hand tracking).
 //
@@ -14,20 +15,23 @@ import {HAND} from '../../mediapipe/bridge.js'
 import {hexToRgb, getBrand} from '../../core/brand.js'
 import {track} from '../../core/analytics.js'
 
-const MAX_RIPPLES = 12
+const MAX_RIPPLES = 16
 
 const FRAGMENT = /* glsl */`
-uniform float uAxis;           // mirror line position, 0..1 across the screen
-uniform float uReflectLeft;    // 1.0 = left side shows the reflection
-uniform float uVertical;       // 1.0 = vertical mirror line (left/right split)
+uniform float uAxis;           // mirror surface position, 0..1 across the screen
+uniform float uReflectLeft;    // 1.0 = the side below/left of the axis shows the reflection
+uniform float uVertical;       // 1.0 = vertical surface (left/right split)
 uniform vec4 uRipples[${MAX_RIPPLES}]; // x, y (screen uv), start time, strength
 uniform float uFreq;
 uniform float uSpeed;
 uniform float uDecay;
 uniform float uAmount;
+uniform float uSquash;         // < 1 squeezes rings sideways: a surface seen edge-on
+uniform float uShade;
+uniform float uRealSide;       // how much the real side ripples (0..1)
 uniform vec3 uTint;
 uniform float uTintAmount;
-uniform float uSoftEdge;
+uniform float uSeam;
 
 // Height of the water surface at p (aspect-corrected screen space).
 float waves(vec2 p, float aspect) {
@@ -36,13 +40,18 @@ float waves(vec2 p, float aspect) {
     vec4 r = uRipples[i];
     if (r.w <= 0.0) continue;
     float age = uTime - r.z;
-    if (age < 0.0 || age > 6.0) continue;
-    float d = distance(p, vec2(r.x * aspect, r.y));
+    if (age < 0.0 || age > 5.0) continue;
+    vec2 q = p - vec2(r.x * aspect, r.y);
+    q.x /= mix(uSquash, 1.0, 1.0 - uVertical);
+    q.y /= mix(1.0, uSquash, 1.0 - uVertical);
+    float d = length(q);
     float front = age * uSpeed;
-    // Rings only exist inside the expanding front, and fade with age and distance.
-    float inside = smoothstep(front + 0.02, front - 0.05, d);
-    float fade = exp(-age * uDecay) * exp(-d * 4.0);
-    h += sin((d - front) * uFreq) * inside * fade * r.w;
+    // Rings live inside the expanding front and fade with age and distance.
+    float inside = smoothstep(front + 0.015, front - 0.04, d);
+    float fade = exp(-age * uDecay) * exp(-d * 7.0);
+    // Sharpened sine: thin bright/dark rings like the reference, not soft waves.
+    float w = sin((d - front) * uFreq);
+    h += sign(w) * pow(abs(w), 3.0) * inside * fade * r.w;
   }
   return h;
 }
@@ -51,36 +60,36 @@ void main() {
   float aspect = uResolution.x / uResolution.y;
   vec2 uv = vUv;
 
-  // Which side is the reflection, and the mirrored coordinate for it.
   float coord = mix(uv.y, uv.x, uVertical);
-  float onMirror = mix(step(coord, uAxis), step(uAxis, coord), 1.0 - uReflectLeft);
-  float mirrored = 2.0 * uAxis - coord;
-  vec2 src = uv;
-  if (onMirror > 0.5) {
-    if (uVertical > 0.5) src.x = mirrored; else src.y = mirrored;
-  }
+  float onMirror = mix(step(uAxis, coord), step(coord, uAxis), uReflectLeft);
 
-  // Surface normal from the wave height field -> refraction offset and highlights.
+  // Surface normal from the height field.
   vec2 p = vec2(uv.x * aspect, uv.y);
-  float e = 1.5 / uResolution.y;
+  float e = 1.25 / uResolution.y;
   float h = waves(p, aspect);
   float hx = waves(p + vec2(e, 0.0), aspect) - h;
   float hy = waves(p + vec2(0.0, e), aspect) - h;
   vec2 grad = vec2(hx, hy) / e;
-  vec2 offset = grad * uAmount;
 
-  // The real side ripples a little too, so the touch feels physical.
-  float strength = mix(0.25, 1.0, onMirror);
-  vec3 col = sampleCamera(src + offset * strength).rgb;
+  // Refraction is strongest across the surface (sideways for a vertical mirror).
+  vec2 across = mix(vec2(0.35, 1.6), vec2(1.6, 0.35), uVertical);
+  vec2 offset = grad * across * uAmount;
 
-  // Caustic-style highlight on wave crests and a brand tint inside the rings.
-  float crest = clamp(length(grad) * 0.06, 0.0, 1.0);
-  col += crest * 0.35 * strength;
-  col = mix(col, col * uTint * 1.6, clamp(abs(h) * uTintAmount, 0.0, 0.6) * strength);
+  vec2 src = uv;
+  if (onMirror > 0.5) {
+    float mirrored = 2.0 * uAxis - coord;
+    if (uVertical > 0.5) src.x = mirrored; else src.y = mirrored;
+  }
+  float strength = mix(uRealSide, 1.0, onMirror);
+  vec3 col = sampleCamera(clamp(src + offset * strength, 0.0, 1.0)).rgb;
 
-  // A faint seam so the mirror line reads as a surface.
-  float seam = exp(-abs(coord - uAxis) * uResolution.x * uSoftEdge);
-  col += seam * 0.04;
+  // Thin light and dark lines on the rings, like light on a water surface.
+  col *= 1.0 + clamp(h, -1.0, 1.0) * uShade * strength;
+  col += clamp(length(grad) * 0.0012, 0.0, 0.12) * strength;
+  col = mix(col, col * uTint * 1.4, clamp(abs(h) * uTintAmount, 0.0, 0.5) * strength);
+
+  float seam = exp(-abs(coord - uAxis) * uResolution.x * 0.6);
+  col += seam * uSeam;
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -111,25 +120,34 @@ const playBloop = (() => {
 export const createMirrorRipple = ({
   fx,
   mp = null,               // MediaPipe bridge with hands enabled; null = tap-only
-  axis = 0.5,
-  reflectSide = 'left',    // 'left' | 'right' | 'top' | 'bottom'
-  touchDistance = 0.035,   // how close (screen fraction) a fingertip must get to the line
+  follow = true,           // true: the mirror surface sits at your fingertip (like the reference)
+                           // false: fixed at `axis`, ripples when a fingertip touches it
+  axis = 0.5,              // starting / fixed surface position
+  reflectSide = 'left',    // where the reflection appears: 'left' | 'right' | 'top' | 'bottom'
   fingers = [HAND.INDEX_TIP],
-  freq = 70,
-  speed = 0.35,
-  decay = 0.9,
-  amount = 0.0025,
-  tint = null,             // hex; defaults to brand accent
-  tintAmount = 0.6,
+  touchDistance = 0.035,   // fixed mode: how close a fingertip must get to the surface
+  emitEvery = 0.55,         // follow mode: seconds between ripples while the finger is there
+  freq = 90,               // ring density
+  speed = 0.22,            // how fast rings spread
+  decay = 0.8,             // how fast rings fade
+  amount = 0.0016,         // refraction strength (how much the reflection bends)
+  squash = 0.55,           // ring ellipse: 1 = circles, smaller = thinner ellipses
+  shade = 0.22,            // light/dark ring lines
+  realSide = 0.15,         // how much the real side ripples too
+  tint = null,             // hex; defaults to brand accent (only used if tintAmount > 0)
+  tintAmount = 0,
+  seam = 0,                // brightness of a visible line at the surface
+  smoothing = 0.35,        // follow mode: 0 = snap to finger, closer to 1 = smoother
   sound = true,
   tapToRipple = true,      // screen taps also make ripples (handy for testing)
 } = {}) => {
   let next = 0
-  const lastTouch = new Map()   // finger key -> time
-  const wasTouching = new Map()
-
   const vertical = reflectSide === 'left' || reflectSide === 'right'
   const reflectLow = reflectSide === 'left' || reflectSide === 'bottom'
+  const lastTouch = new Map()
+  const wasTouching = new Map()
+  let lastEmit = -10
+  let lastTip = null
 
   const uniforms = {
     uAxis: {value: axis},
@@ -140,43 +158,66 @@ export const createMirrorRipple = ({
     uSpeed: {value: speed},
     uDecay: {value: decay},
     uAmount: {value: amount},
+    uSquash: {value: squash},
+    uShade: {value: shade},
+    uRealSide: {value: realSide},
     uTint: {value: hexToRgb(tint || getBrand().colors.accent)},
     uTintAmount: {value: tintAmount},
-    uSoftEdge: {value: 0.6},
+    uSeam: {value: seam},
   }
 
   const material = fx.material({fragmentShader: FRAGMENT, uniforms})
 
   const addRipple = (x, y, strength = 1, {silent = false} = {}) => {
-    const time = fx.uniforms.uTime.value
-    uniforms.uRipples.value[next].set(x, y, time, strength)
+    uniforms.uRipples.value[next].set(x, y, fx.uniforms.uTime.value, strength)
     next = (next + 1) % MAX_RIPPLES
     if (sound && !silent) playBloop(0.8 + Math.random() * 0.4)
-    track('effect_triggered', {effect: 'mirror_ripple'})
+    if (!silent) track('effect_triggered', {effect: 'mirror_ripple'})
   }
 
-  // Signed distance of a screen point from the mirror line, positive on the real side.
-  const sideDistance = (p) => {
-    const c = vertical ? p.x : p.y
-    return reflectLow ? c - axis : axis - c
+  const along = p => (vertical ? p.y : p.x)
+  const across = p => (vertical ? p.x : p.y)
+  const atSurface = (a, b) => (vertical ? {x: a, y: b} : {x: b, y: a})
+
+  // Follow mode: the surface tracks the fingertip, rippling on arrival and while it moves.
+  const followFinger = (time) => {
+    const hand = mp && mp.hands[0]
+    const lm = hand && hand.landmarks[fingers[0]]
+    if (!lm) {
+      lastTip = null
+      return
+    }
+    const tip = fx.videoToScreen(lm)
+    const target = across(tip)
+    const cur = uniforms.uAxis.value
+    uniforms.uAxis.value = lastTip ? cur + (target - cur) * (1 - smoothing) : target
+    const moved = lastTip ? Math.hypot(tip.x - lastTip.x, tip.y - lastTip.y) : 1
+    const arrived = !lastTip
+    if (arrived || time - lastEmit > emitEvery || (moved > 0.06 && time - lastEmit > 0.25)) {
+      const at = atSurface(uniforms.uAxis.value, along(tip))
+      addRipple(at.x, at.y, arrived ? 1 : 0.7, {silent: !arrived})
+      lastEmit = time
+    }
+    lastTip = tip
   }
 
-  const checkHands = (time) => {
+  // Fixed mode: ripple when a fingertip reaches the surface from the real side.
+  const touchFixed = (time) => {
     if (!mp || !mp.hands.length) return
     mp.hands.forEach((hand, hi) => {
       fingers.forEach((fi) => {
         const lm = hand.landmarks[fi]
         if (!lm) return
         const p = fx.videoToScreen(lm)
-        const d = sideDistance(p)
+        const c = across(p)
+        const d = reflectLow ? c - uniforms.uAxis.value : uniforms.uAxis.value - c
         const key = `${hi}:${fi}`
         const touching = d < touchDistance
         const prev = wasTouching.get(key)
         const since = time - (lastTouch.get(key) || -10)
-        // Big ripple on contact, small ones while the finger stays on the surface.
-        if (touching && (!prev ? since > 0.25 : since > 0.35)) {
-          const onLine = vertical ? {x: axis, y: p.y} : {x: p.x, y: axis}
-          addRipple(onLine.x, onLine.y, prev ? 0.45 : 1, {silent: prev})
+        if (touching && (!prev ? since > 0.25 : since > emitEvery)) {
+          const at = atSurface(uniforms.uAxis.value, along(p))
+          addRipple(at.x, at.y, prev ? 0.5 : 1, {silent: prev})
           lastTouch.set(key, time)
         }
         wasTouching.set(key, touching)
@@ -186,7 +227,10 @@ export const createMirrorRipple = ({
 
   const onTap = (e) => {
     const rect = e.target.getBoundingClientRect()
-    addRipple((e.clientX - rect.left) / rect.width, 1 - (e.clientY - rect.top) / rect.height)
+    const x = (e.clientX - rect.left) / rect.width
+    const y = 1 - (e.clientY - rect.top) / rect.height
+    if (follow && !(mp && mp.hands.length)) uniforms.uAxis.value = vertical ? x : y
+    addRipple(x, y)
   }
 
   const pipelineModule = () => ({
@@ -196,19 +240,25 @@ export const createMirrorRipple = ({
       if (tapToRipple) canvas.addEventListener('pointerdown', onTap)
     },
     onUpdate: () => {
-      checkHands(fx.uniforms.uTime.value)
+      const time = fx.uniforms.uTime.value
+      if (follow) followFinger(time)
+      else touchFixed(time)
     },
   })
+
+  const NAMES = {axis: 'uAxis', freq: 'uFreq', speed: 'uSpeed', decay: 'uDecay', amount: 'uAmount',
+    squash: 'uSquash', shade: 'uShade', realSide: 'uRealSide', tintAmount: 'uTintAmount', seam: 'uSeam'}
 
   return {
     pipelineModule,
     addRipple,
     set: (changes) => {
-      const map = {axis: 'uAxis', freq: 'uFreq', speed: 'uSpeed', decay: 'uDecay', amount: 'uAmount', tintAmount: 'uTintAmount'}
       Object.entries(changes).forEach(([k, v]) => {
-        if (map[k]) uniforms[map[k]].value = v
+        if (NAMES[k]) uniforms[NAMES[k]].value = v
         if (k === 'tint') uniforms.uTint.value = hexToRgb(v)
-        if (k === 'axis') axis = v
+        if (k === 'follow') follow = v
+        if (k === 'emitEvery') emitEvery = v
+        if (k === 'smoothing') smoothing = v
       })
     },
   }
