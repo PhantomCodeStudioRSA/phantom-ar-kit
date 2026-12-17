@@ -41,7 +41,7 @@ export const PRESETS = {
     rimIridescence: 1.0,    // rainbow film towards the edges
     edgeFade: 0.35,          // soft fade at the face outline, eyes and mouth (0 = hard)
     layers: 3,              // face meshes stacked behind each other (1 = off)
-    layerDelay: 0.09,       // seconds each layer lags the one in front (2nd: 0.09 s, 3rd: 0.18 s)
+    layerDelay: 0.09,       // smoothing time constant per layer: 2nd eases over 0.09 s, 3rd over 0.18 s
     layerDepth: 0.04,       // how far back each layer sits, as a fraction of face width
     layerScale: 0.015,      // how much larger each layer is, so its rim shows
     autoExposure: 0.8,      // 0..1 centre the metal on the skin around it (same depth on any skin or light)

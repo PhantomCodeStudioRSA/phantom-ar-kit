@@ -482,17 +482,11 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     })
   }
 
-  // Delayed layers (liquid chrome): extra copies of the face mesh that replay the head's
-  // pose and expression from a moment ago, each a little further behind and later than the
-  // one in front. Holding still they sit inside each other; moving makes them trail.
-  const HISTORY_SECONDS = 1.5
-  const pool = []
-  const take = (src) => {
-    const a = pool.length && pool[pool.length - 1].length === src.length ? pool.pop() : new Float32Array(src.length)
-    a.set(src)
-    return a
-  }
-
+  // Delayed layers (liquid chrome): extra copies of the face mesh that chase the real face
+  // with exponential smoothing. Each layer eases towards the head's current pose and
+  // expression with its own time constant (2nd: layerDelay, 3rd: 2 x layerDelay, ...), so
+  // the further back a layer sits, the more it lags. Holding still they settle inside each
+  // other; moving makes them trail and catch up smoothly.
   const makeLayer = (renderOrder) => {
     const anchor = new THREE.Group()
     const g = geometry.clone()
@@ -502,7 +496,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     anchor.add(mesh)
     anchor.visible = false
     scene.add(anchor)
-    return {anchor, mesh, geometry: g}
+    return {anchor, mesh, geometry: g, primed: false}
   }
 
   const syncLayers = (entry) => {
@@ -517,45 +511,50 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
 
   const ensureFace = (id) => {
     if (faces.has(id)) return faces.get(id)
-    const entry = {...makeLayer(0), history: [], layers: [], forward: 1}
+    const entry = {...makeLayer(0), layers: [], forward: 1}
     faces.set(id, entry)
     return entry
   }
 
-  // Write the pose and mesh of `t` seconds into layer L, blending the two nearest samples.
-  const _q = new THREE.Quaternion()
-  const sampleInto = (history, t, L) => {
-    if (!history.length) return
-    let k = history.length - 1
-    while (k > 0 && history[k].t > t) k--
-    const a = history[k]
-    const b = history[Math.min(k + 1, history.length - 1)]
-    const f = b.t > a.t ? THREE.MathUtils.clamp((t - a.t) / (b.t - a.t), 0, 1) : 0
-    L.anchor.position.lerpVectors(a.p, b.p, f)
-    L.anchor.quaternion.copy(_q.copy(a.q).slerp(b.q, f))
-    L.anchor.scale.setScalar(a.s + (b.s - a.s) * f)
-    const pos = L.geometry.attributes.position.array
-    const nor = L.geometry.attributes.normal.array
-    for (let i = 0; i < pos.length; i++) {
-      pos[i] = a.v[i] + (b.v[i] - a.v[i]) * f
-      nor[i] = a.n[i] + (b.n[i] - a.n[i]) * f
+  // Ease layer L towards the real face by k (0 = stay, 1 = snap).
+  const follow = (entry, L, k) => {
+    const src = entry.geometry.attributes
+    const dst = L.geometry.attributes
+    if (!L.primed) {
+      k = 1
+      L.primed = true
     }
-    L.geometry.attributes.position.needsUpdate = true
-    L.geometry.attributes.normal.needsUpdate = true
+    L.anchor.position.lerp(entry.anchor.position, k)
+    L.anchor.quaternion.slerp(entry.anchor.quaternion, k)
+    L.anchor.scale.lerp(entry.anchor.scale, k)
+    const sp = src.position.array, dp = dst.position.array
+    const sn = src.normal.array, dn = dst.normal.array
+    for (let i = 0; i < dp.length; i++) {
+      dp[i] += (sp[i] - dp[i]) * k
+      dn[i] += (sn[i] - dn[i]) * k
+    }
+    dst.position.needsUpdate = true
+    dst.normal.needsUpdate = true
   }
 
-  const updateLayers = (now) => {
-    const t = now / 1000
+  const updateLayers = (dt) => {
     faces.forEach((entry) => {
       syncLayers(entry)
       const size = uniforms.uFaceSize.value
       entry.layers.forEach((L, idx) => {
         const i = idx + 1
-        sampleInto(entry.history, t - (opts.layerDelay ?? 0.09) * i, L)
+        if (!entry.anchor.visible) {
+          L.anchor.visible = false
+          L.primed = false
+          return
+        }
+        // Frame-rate independent exponential smoothing: time constant grows with depth.
+        const tau = Math.max(1e-3, (opts.layerDelay ?? 0.09) * i)
+        follow(entry, L, 1 - Math.exp(-dt / tau))
         // Each layer sits a little further back and slightly larger, so its rim shows.
         L.mesh.position.set(0, 0, -entry.forward * (opts.layerDepth ?? 0.04) * size * i)
         L.mesh.scale.setScalar(1 + (opts.layerScale ?? 0.015) * i)
-        L.anchor.visible = entry.anchor.visible && entry.history.length > 0
+        L.anchor.visible = true
       })
     })
   }
@@ -593,26 +592,16 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
     g.attributes.normal.needsUpdate = true
     anchor.visible = true
 
-    // Remember this moment for the delayed layers.
-    if ((opts.layers || 1) > 1) {
-      const t = performance.now() / 1000
-      const h = entry.history
-      h.push({t, p: anchor.position.clone(), q: anchor.quaternion.clone(), s: scale, v: take(pos), n: take(nor)})
-      while (h.length > 2 && h[0].t < t - HISTORY_SECONDS) {
-        const old = h.shift()
-        pool.push(old.v, old.n)
-      }
-    } else {
-      entry.history.length = 0
-    }
   }
 
   const hide = ({detail}) => {
     const f = faces.get(detail.id)
     if (!f) return
     f.anchor.visible = false
-    f.layers.forEach(L => { L.anchor.visible = false })
-    f.history.length = 0
+    f.layers.forEach(L => {
+      L.anchor.visible = false
+      L.primed = false
+    })
   }
 
   const pipelineModule = () => ({
@@ -633,7 +622,7 @@ export const createFaceMaterial = ({fx = null, ...options} = {}) => {
       last = now
       uniforms.uFaceTime.value = (now - t0) / 1000
       uniforms.uDripOffset.value += dt * (opts.dripSpeed || 0)
-      updateLayers(now)
+      updateLayers(dt)
     },
     listeners: [
       {event: 'facecontroller.faceloading', process: ({detail}) => { geometry = buildGeometry(detail) }},
