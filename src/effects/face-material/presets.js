@@ -20,10 +20,10 @@ export const PRESETS = {
     warp: 0.06,             // vertex displacement, as a fraction of face width
     warpScale: 4,           // noise frequency across the face
     warpSpeed: 0.5,
-    normalWobble: 2.4,      // liquid ripples in the reflection
+    normalWobble: 2.0,      // liquid ripples in the reflection
     wobbleScale: 3.5,
     camReflect: 1,          // 0..1, how much of the live camera makes up the chrome (needs fx)
-    camWarp: 0.12,          // how strongly the surface bends it (keep small: stays on the face)
+    camWarp: 0.09,          // how strongly the surface bends it (keep small: stays on the face)
     camFringe: 0.12,        // RGB split in the bent reflection
     camBlur: 0.02,          // smooths skin detail into molten metal
     definition: 0.45,        // crispness: brings back edges and sharp highlights
@@ -40,6 +40,10 @@ export const PRESETS = {
     camEnvSpread: 0.7,
     rimIridescence: 1.0,    // rainbow film towards the edges
     edgeFade: 0.35,          // soft fade at the face outline, eyes and mouth (0 = hard)
+    layers: 3,              // face meshes stacked behind each other (1 = off)
+    layerDelay: 0.09,       // seconds each layer lags the one in front (2nd: 0.09 s, 3rd: 0.18 s)
+    layerDepth: 0.04,       // how far back each layer sits, as a fraction of face width
+    layerScale: 0.015,      // how much larger each layer is, so its rim shows
   },
   veneno: {
     env: ['#221d48', '#8f87da', '#ffffff', '#f4f2ff'],   // lavender studio with dark contrast

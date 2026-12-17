@@ -7,6 +7,10 @@ const initial = params.get('preset') || 'liquidChrome'
 const face = createFaceMaterial({preset: initial, fx})
 
 const SLIDERS = {
+  layers: [1, 5, 1],
+  layerDelay: [0, 0.4, 0.005],
+  layerDepth: [0, 0.2, 0.002],
+  layerScale: [0, 0.1, 0.001],
   roughness: [0, 1, 0.01],
   warp: [0, 0.06, 0.001],
   warpSpeed: [0, 3, 0.01],
