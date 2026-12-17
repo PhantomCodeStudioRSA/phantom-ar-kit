@@ -48,7 +48,7 @@ export const PRESETS = {
   },
   veneno: {
     env: ['#221d48', '#8f87da', '#ffffff', '#f4f2ff'],   // lavender studio with dark contrast
-    envIntensity: 1.3,
+    envIntensity: 1.7,
     color: '#ffffff',
     metalness: 1,
     roughness: 0.1,
@@ -60,9 +60,9 @@ export const PRESETS = {
     wobbleScale: 4,
     camReflect: 1,          // the copper part is the face's own image as chrome
     camWarp: 0.05,
-    camBlur: 0.006,
-    definition: 0.8,
-    bands: 0.3,
+    camBlur: 0.014,
+    definition: 0.3,
+    bands: 0.05,
     camTint: '#ffffff',
     camRamp: ['#3a1204', '#e07128', '#ffd0a0'],  // copper
     camRampMix: 1,
@@ -78,9 +78,9 @@ export const PRESETS = {
     mask: 'patches',        // eye band, nose bridge, lips; or a URL painted on the face template
     maskMode: 'twoTone',    // inside the mask: a second chrome
     maskSeed: 7,
-    maskEdge: 0.03,
+    maskEdge: 0.025,
     maskNoise: 0.03,
-    colorB: '#b4a8ff',      // lavender mirror chrome
+    colorB: '#cdc4ff',      // lavender mirror chrome
     roughnessB: 0.03,
     camReflectB: 0.08,      // patches reflect the environment, not the face
     rimIridescence: 0,

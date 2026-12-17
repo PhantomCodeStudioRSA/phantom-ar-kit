@@ -44,25 +44,26 @@ const stroke = (ctx, size, from, to, r0, r1, steps = 8, strength = 0.55) => {
 }
 
 const SHAPES = {
-  // VENENO: chrome band across both eyes, the nose bridge to the tip, upper and lower lip,
-  // nostrils, and a few cheek drops.
+  // VENENO (matched to the reference): a rounded lavender visor across both eyes from
+  // temple to temple, split by a thin copper line down the nose bridge and dropping onto
+  // the cheek under one eye; a small patch at one nostril; and the lower lip.
   patches: (ctx, size, rand) => {
-    const j = a => [a[0] + (rand() - 0.5) * 0.02, a[1] + (rand() - 0.5) * 0.02]
-    stroke(ctx, size, [0.19, 0.4], [0.46, 0.41], 0.085, 0.07, 10)
-    stroke(ctx, size, [0.54, 0.41], [0.81, 0.4], 0.07, 0.085, 10)
-    blob(ctx, size, FACE.eyeL, 0.1, 0.065, 0.5)
-    blob(ctx, size, FACE.eyeR, 0.1, 0.065, 0.5)
-    blob(ctx, size, j([0.3, 0.48]), 0.07, 0.04)
-    blob(ctx, size, j([0.69, 0.47]), 0.06, 0.035)
-    stroke(ctx, size, [0.5, 0.33], FACE.noseTip, 0.045, 0.055, 10, 0.6)
-    blob(ctx, size, FACE.nostrilL, 0.035)
-    blob(ctx, size, FACE.nostrilR, 0.035)
-    stroke(ctx, size, [0.41, 0.655], [0.59, 0.655], 0.035, 0.035, 8, 0.7)
-    stroke(ctx, size, [0.42, 0.728], [0.6, 0.725], 0.04, 0.045, 8, 0.7)
-    blob(ctx, size, j([0.62, 0.6]), 0.03)
-    blob(ctx, size, j([0.36, 0.62]), 0.025)
-    blob(ctx, size, j([0.55, 0.8]), 0.03)
+    const j = (a, d = 0.01) => [a[0] + (rand() - 0.5) * d, a[1] + (rand() - 0.5) * d]
+    // Visor, left half (image left) and right half, slightly different so it looks poured.
+    stroke(ctx, size, [0.14, 0.39], [0.86, 0.39], 0.1, 0.1, 20, 0.6)
+    blob(ctx, size, j([0.3, 0.38]), 0.16, 0.11, 0.5)
+    blob(ctx, size, j([0.7, 0.38]), 0.16, 0.1, 0.5)
+    blob(ctx, size, [0.5, 0.42], 0.08, 0.09, 0.5)
+    // Drop onto the cheek under the left eye, down beside the nose.
+    stroke(ctx, size, [0.33, 0.44], [0.34, 0.56], 0.075, 0.06, 8, 0.55)
+    blob(ctx, size, j([0.31, 0.58]), 0.06, 0.045, 0.55)
+    // Small ring at the right nostril.
+    blob(ctx, size, [0.6, 0.585], 0.035, 0.03, 0.6)
+    // Lower lip.
+    stroke(ctx, size, [0.39, 0.73], [0.63, 0.727], 0.04, 0.042, 10, 0.75)
   },
+  // Thin copper line down the nose bridge that splits the visor (painted as a cut).
+  patchesCut: [[0.48, 0.31], [0.475, 0.48], 0.007],
   // Mirror melt: one irregular liquid-mirror hole over the eyes and nose bridge,
   // bigger on one side.
   melt: (ctx, size, rand) => {
@@ -86,14 +87,26 @@ export const proceduralMask = (kind, seed = 1, size = 512) => {
   ctx.fillRect(0, 0, size, size)
   ctx.globalCompositeOperation = 'lighter'
   SHAPES[kind](ctx, size, seeded(seed * 9973 + 1))
+  const cut = SHAPES[`${kind}Cut`]
+  if (cut) {
+    const [[x0, y0], [x1, y1], w] = cut
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.strokeStyle = '#000'
+    ctx.lineWidth = w * size
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(x0 * size, y0 * size)
+    ctx.lineTo(x1 * size, y1 * size)
+    ctx.stroke()
+  }
   // Template layout has the forehead at the top, so the default flipY = true is correct.
   return new THREE.CanvasTexture(canvas)
 }
 
 export const loadMask = async (mask, seed) => {
   if (!mask) return null
-  if (SHAPES[mask]) return proceduralMask(mask, seed)
+  if (typeof SHAPES[mask] === 'function') return proceduralMask(mask, seed)
   return new THREE.TextureLoader().loadAsync(mask)
 }
 
-export const MASK_SHAPES = Object.keys(SHAPES)
+export const MASK_SHAPES = Object.keys(SHAPES).filter(k => typeof SHAPES[k] === 'function')
