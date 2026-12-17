@@ -1,0 +1,64 @@
+# Phantom AR Kit API (v0.1)
+
+All exports come from `src/index.js`.
+
+## Foundation
+
+### startExperience(options)
+| Option | Default | Notes |
+|---|---|---|
+| `mode` | `'face'` | `face`, `image`, `camera`, `world` |
+| `camera` | by mode | `'front'` for face/camera, `'back'` for image/world |
+| `modules` | `[]` | effect pipeline modules, in order |
+| `face` | `{}` | passed to `XR8.FaceController.configure` |
+| `imageTargets` | `[]` | target JSON objects from `npm run make-target` |
+| `assetBase` | `null` | URL that relative target `imagePath`s resolve against (the site root) |
+| `capture` | `true` | shutter button: tap for a photo, hold for a video (15 s max), watermarked |
+| `analytics` | `null` | `{experience, endpoint, debug}`; GA4 is used if `gtag` exists |
+| `brand` | `null` | `setBrand()` overrides |
+| `hint` | brand `scanHint` | text, or `false` |
+| `onReady` | `null` | called with `{scene, camera, renderer}` |
+
+URL flags: `?sim=webcam` or `?sim=<video>` runs the desktop simulator.
+
+### Brand
+`setBrand({name, logoUrl, watermark, colors: {primary, accent, background, text}, palette: [4 hex], fontFamily, scanHint})`, `getBrand()`, `hexToRgb(hex)` (returns 0..1 values).
+
+### Analytics
+`initAnalytics({experience, endpoint, debug})` and `track(event, params)`. The automatic events are `session_start`, `session_end` (with seconds), `camera_started`, `camera_failed`, `face_found`, `target_found`, `target_lost`, `photo_taken`, `video_recorded`, `shared`, `downloaded`, `effect_triggered` and `content_loaded`.
+
+### Other foundation exports
+- Capture: `takePhoto()`, which resolves to a Blob, plus `startVideo({onReady})`, `stopVideo()`, `shareBlob(blob, name)` and `mountCaptureButton()`.
+- Gestures: `attachGestures(canvas, object3d, {minScale, maxScale, spinSpeed, onChange})`, which returns a dispose function.
+- Environment: `createEnvironment(renderer, 'studio' | 'brand' | url)`, which resolves to a PMREM texture.
+- UI: `showHint(text)`, `hideHint()`, `showLoader()` and `hideLoader()`.
+
+### createCameraFx({mirror = auto, flipY = false})
+- `pipelineModule()`: add it after `XR8.Threejs`. Its `onUpdate` wraps the camera texture and runs the `onFrame` callbacks.
+- `material({fragmentShader, uniforms, defines, transparent})`: a full-screen ShaderMaterial. Its fragment can use `vUv`, `sampleCamera(uv)`, `screenToVideo(uv)`, `videoToTex(v)`, `uTime`, `uResolution`, `uMirror` and `uCrop`.
+- `createTarget(scale, {type})` and `createPingPong(scale, {type})`, which has `{read, write, swap()}`.
+- `renderPass(material, target | null)`, `setOutput(material)` (draws behind the 3D content) and `onFrame(fn({time, dt, fx}))`.
+- `videoToScreen({x, y})`, `screenToVideo({x, y})`, `isMirrored()`, `size`, `uniforms` and `renderer`.
+
+### createMediaPipe({hands, segmentation, fps = 30, delegate = 'GPU', maskSmoothing = 0.4, onReady})
+- `hands` is `true` or `{numHands}`. `segmentation` is `false`, `'selfie'` or `'multiclass'`.
+- `.hands` gives `[{landmarks: [{x, y, z}] (video uv), handedness}]`. The `HAND` constants include `WRIST 0`, `THUMB_TIP 4`, `INDEX_TIP 8`, `MIDDLE_TIP 12`, `RING_TIP 16` and `PINKY_TIP 20`, and the palm is 9.
+- `.maskTexture` is a DataTexture sampled in video uv. For `selfie`, R = person. For `multiclass`, R = person, G = body skin, B = face skin, A = hair.
+- When both models run, they alternate frames. The models load lazily from Google storage and the wasm from jsDelivr.
+
+## Effects
+
+| Factory | Key options | `set()` keys |
+|---|---|---|
+| `createFaceMaterial({preset, fx, ...})` | presets `liquidChrome`, `chromePatches`, `mirrorMelt`, `wetGlaze`; `env`, `color`, `metalness`, `roughness`, `iridescence`, `opacity`, `warp`, `warpScale`, `warpSpeed`, `normalWobble`, `mask` (`'patches'`/`'melt'`/url), `camReflect`, `camWarp`, `drips`, `dripSpeed`, `glitter` | any option (rebuilds the material); also `setPreset(name, overrides)` |
+| `createArtworkAlive({target, model, scale, offset, entrance, entranceSeconds, clipToFrame, env, gestures, keepOnLost, onFound, onLost})` | `entrance` is `emerge`, `rise` or `none`; a placeholder bust is used when there's no model | none; exposes `anchor` and `content` |
+| `createMirrorRipple({fx, mp, axis, reflectSide, touchDistance, fingers, freq, speed, decay, amount, tint, tintAmount, sound, tapToRipple})` | `reflectSide` is `left`, `right`, `top` or `bottom` | `axis`, `freq`, `speed`, `decay`, `amount`, `tint`, `tintAmount`; also `addRipple(x, y, strength)` |
+| `createLiquidSmear({fx, mp, resolution, advect, gain, recovery, swirl, threshold, tint, gloss, palette})` | pass `mp` with `selfie` segmentation, or `null` to melt the whole frame | `advect`, `gain`, `recovery`, `swirl`, `threshold`, `tint`, `gloss`, `palette` |
+| `createSkinTexture({fx, mp, includeFace, pattern, scale, flowSpeed, shade, iridescence, glow, glowAmount, ring, palette})` | needs `mp` with `multiclass` segmentation; `ring` also needs `hands: true` | `scale`, `flowSpeed`, `shade`, `iridescence`, `glowAmount`, `includeFace`, `glow` |
+
+## Tools (npm scripts)
+- `npm run new-project -- <name> --effect <effect> [--brand] [--primary] [--accent] [--watermark]`
+- `npm run make-target -- <image> <name>`, which writes `public/image-targets/<name>.json`
+- `npm run optimize -- <model.glb> [--ktx2]`, which writes `<model>.opt.glb` (Meshopt + WebP, textures up to 1024 px)
+- `npm run check [-- filter]`
+- `npm run dev`, `npm run build` (output in `dist/`) and `npm run preview`

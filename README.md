@@ -122,3 +122,7 @@ Any 8th Wall camera pipeline module works alongside these components. The kit ad
 ## Licences
 
 See [NOTICE.md](NOTICE.md). The kit uses the MIT-licensed open-source 8th Wall engine. `mode: 'world'` (SLAM) loads the free but closed-source 8th Wall engine binary, which has its own licence and attribution rules, so read those before shipping world-tracking client work.
+
+## Claude plugin
+
+`claude-plugin/` holds the **phantom-ar** plugin. Its skills teach Claude this kit, analyse reference effects, build new components and set up client projects. Zip the folder as `phantom-ar.plugin` to install it.

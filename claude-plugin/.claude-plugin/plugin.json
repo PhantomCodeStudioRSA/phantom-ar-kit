@@ -1,0 +1,12 @@
+{
+  "name": "phantom-ar",
+  "version": "0.1.0",
+  "description": "Build WebAR effects with Phantom Code's AR Kit (open-source 8th Wall + MediaPipe + three.js): analyse reference effects, build new components and spin up client projects.",
+  "author": {
+    "name": "Phantom Code",
+    "url": "https://enterphantomcode.com"
+  },
+  "homepage": "https://enterphantomcode.com",
+  "repository": "https://github.com/PhantomCodeStudioRSA/phantom-ar-kit",
+  "keywords": ["webar", "8th-wall", "mediapipe", "threejs", "ar", "shaders"]
+}
